@@ -836,7 +836,13 @@ impl Evidence {
         }
         self.capture_omitted += full.omitted;
         let mut grouped: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-        for line in full.lines.into_iter().filter(|l| l.selected) {
+        // Keep semantic seeds: the exhaustive lexical pass cannot reproduce them.
+        for line in full
+            .lines
+            .into_iter()
+            .chain(capture.lines)
+            .filter(|l| l.selected)
+        {
             grouped
                 .entry((*line.path).clone())
                 .or_default()
@@ -855,8 +861,29 @@ impl Evidence {
                     .rev()
                     .find(|i| heading(&lines[*i]))
                     .unwrap_or(hit.saturating_sub(4));
+                // A semantic heading represents its section, including nested
+                // headings. Stopping at the next child heading loses the body.
+                let semantic_heading = heading(&lines[hit])
+                    && self
+                        .semantic
+                        .get(&path)
+                        .is_some_and(|seeds| seeds.iter().any(|(n, _)| *n as usize == hit + 1));
+                let depth = lines[hit]
+                    .trim_start()
+                    .chars()
+                    .take_while(|c| *c == '#')
+                    .count();
                 let end = (hit + 1..lines.len())
-                    .find(|i| heading(&lines[*i]))
+                    .find(|i| {
+                        heading(&lines[*i])
+                            && (!semantic_heading
+                                || lines[*i]
+                                    .trim_start()
+                                    .chars()
+                                    .take_while(|c| *c == '#')
+                                    .count()
+                                    <= depth)
+                    })
                     .unwrap_or(lines.len());
                 let span = if end - start <= 120 {
                     start..end
@@ -1441,6 +1468,7 @@ impl Evidence {
             .unwrap_or_else(|| args.patterns.join(" "));
         self.semantic.clear();
         self.semantic_ranks.clear();
+        let lexical_hit = capture.lines.iter().any(|line| line.selected);
         match crate::embedding::Client::search(args, &query) {
             Ok(Some(candidates)) => {
                 self.messages.push(candidates.note);
@@ -1478,7 +1506,12 @@ impl Evidence {
                     Some("rs" | "py" | "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs")
                 )
         });
-        if code.is_empty() || explicit_document {
+        if code.is_empty()
+            || explicit_document
+            || docs
+                .iter()
+                .any(|line| self.semantic.contains_key(&*line.path))
+        {
             let mut documents = Capture::default();
             for line in docs {
                 documents.push(line);
@@ -1486,6 +1519,41 @@ impl Evidence {
             self.review_documents(args, documents, &query)?;
         }
         capture.lines = code;
+        // Broad semantic discovery has no exact source identifier to justify
+        // module-wide test/helper expansion. Return bounded direct candidates;
+        // an explicit file review retains the existing dependency workflow.
+        if !lexical_hit && !self.semantic.is_empty() && args.paths.iter().any(|path| path.is_dir())
+        {
+            let mut paths: Vec<_> = capture
+                .lines
+                .iter()
+                .map(|line| (*line.path).clone())
+                .collect();
+            paths.sort();
+            paths.dedup();
+            paths.sort_by_key(|path| self.semantic_ranks.get(path).copied().unwrap_or(usize::MAX));
+            self.review_files_omitted += paths.len().saturating_sub(3);
+            for path in paths.iter().skip(3).take(4) {
+                self.messages.push(format!(
+                    "review_file {path} (unselected; narrow review if needed)"
+                ));
+            }
+            paths.truncate(3);
+            capture.lines.retain(|line| paths.contains(&line.path));
+            self.review_files += paths.len();
+            let candidates = self.review_candidates(capture, &query);
+            let candidates = self.review_novel(candidates, session, repeat);
+            for candidate in self.review_pick(candidates, &query, 3) {
+                self.review_add(&candidate);
+                if candidate.test {
+                    self.review_tests += 1;
+                } else {
+                    self.review_sources += 1;
+                }
+            }
+            self.messages.push("semantic discovery: direct scopes only; use explicit file review/inspect for helpers and tests".into());
+            return Ok(());
+        }
         let candidates = self.review_file_candidates(args, capture, &query, session, repeat);
         let (tests, sources): (Vec<_>, Vec<_>) = candidates.into_iter().partition(|c| c.test);
         let mut selected = self.review_pick(

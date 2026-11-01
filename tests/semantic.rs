@@ -14,7 +14,17 @@ mod unix {
         let d = TempDir::new().unwrap();
         fs::write(
             d.path().join("vehicle.rs"),
-            "fn car() {\n    verify_engine();\n}\n",
+            "fn car() {\n    verify_engine();\n}\nfn verify_engine() {\n    println!(\"AUXILIARY_BODY\");\n}\n",
+        )
+        .unwrap();
+        fs::write(
+            d.path().join("guide.md"),
+            "# Maintenance policy\n\n## Inspection\nInspect the motor before departure.\n\n### Exceptions\nA locked motor must remain stopped.\n",
+        )
+        .unwrap();
+        fs::write(
+            d.path().join("nested.md"),
+            "# Handbook\n\n## Inspection\nInspect the brake.\n### Exceptions\nKeep the brake locked during service.\n## Telemetry\nUNRELATED_SECTION\n",
         )
         .unwrap();
         let sock = d.path().join("s");
@@ -45,7 +55,7 @@ mod unix {
                     .iter()
                     .any(|v| v.as_str().unwrap().ends_with("vehicle.rs"))
             );
-            let answer = serde_json::json!({"version":1,"model":"google/embeddinggemma-2","revision":"914f7f89142e33e77833254d9c9b90c3cef7303b","hits":[{"path":root.join("vehicle.rs"),"line":1,"text":"fn car() {","score":0.8},{"path":"/private/tmp/outside.rs","line":1,"text":"fn stolen() {}","score":0.99}]});
+            let answer = serde_json::json!({"version":1,"model":"google/embeddinggemma-2","revision":"914f7f89142e33e77833254d9c9b90c3cef7303b","hits":[{"path":root.join("vehicle.rs"),"line":1,"text":"fn car() {","score":0.8},{"path":root.join("guide.md"),"line":1,"text":"# Maintenance policy","score":0.9},{"path":root.join("nested.md"),"line":3,"text":"## Inspection","score":0.8},{"path":"/private/tmp/outside.rs","line":1,"text":"fn stolen() {}","score":0.99}]});
             writeln!(s, "{answer}").unwrap();
         });
         let out = Command::new(env!("CARGO_BIN_EXE_jrg"))
@@ -66,6 +76,20 @@ mod unix {
         let text = String::from_utf8_lossy(&out.stdout);
         assert!(text.contains("fn car()"), "{text}");
         assert!(text.contains("verify_engine()"), "{text}");
+        assert!(
+            text.contains("Inspect the motor before departure."),
+            "{text}"
+        );
+        assert!(
+            text.contains("A locked motor must remain stopped."),
+            "{text}"
+        );
+        assert!(!text.contains("AUXILIARY_BODY"), "{text}");
+        assert!(
+            text.contains("Keep the brake locked during service."),
+            "{text}"
+        );
+        assert!(!text.contains("UNRELATED_SECTION"), "{text}");
         assert!(!text.contains("stolen"));
         assert!(out.status.success(), "{text}");
     }
