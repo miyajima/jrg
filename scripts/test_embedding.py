@@ -1,4 +1,4 @@
-import importlib.util,json,pathlib,tempfile,unittest
+import importlib.util,json,pathlib,struct,tempfile,unittest
 spec=importlib.util.spec_from_file_location('embedding',pathlib.Path(__file__).with_name('embedding.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class Opener:
  def __init__(self,callback):self.callback=callback
@@ -9,6 +9,42 @@ class Encoder:
   self.calls.append((list(texts),prompt_name))
   return [[float('car' in t or 'vehicle' in t),float('cake' in t or 'baking' in t),0.]for t in texts]
 class IndexTests(unittest.TestCase):
+ def test_default_index_does_not_reuse_legacy_768_vectors(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=pathlib.Path(d)
+   source=root/'a.py'
+   source.write_text('def car(): pass\n')
+   cache=root/'vectors.sqlite3'
+   calls=[]
+
+   class FixedEncoder:
+    def __init__(self, dimensions):
+     self.dimensions=dimensions
+
+    def encode(self, texts, prompt_name):
+     calls.append(prompt_name)
+     return [[1.0]+[0.0]*(self.dimensions-1) for _ in texts]
+
+   legacy=m.Index(cache, FixedEncoder(768), revision=f'ollama:{m.OLLAMA_DIGEST}')
+   legacy.search([str(source)], 'vehicle')
+   legacy_rows=legacy.db.execute('SELECT key, vector FROM vectors').fetchall()
+   legacy.close()
+   self.assertEqual(len(legacy_rows), 1)
+   self.assertEqual(len(legacy_rows[0][1]), 768*4)
+   calls.clear()
+
+   index=m.Index(cache, FixedEncoder(256))
+   try:
+    self.assertEqual(index.search([str(source)], 'vehicle')[0]['text'], 'def car(): pass')
+    self.assertEqual(calls, ['Document', 'CodeRetrieval'])
+    rows=dict(index.db.execute('SELECT key, vector FROM vectors'))
+    self.assertEqual(rows.pop(legacy_rows[0][0]), legacy_rows[0][1])
+    self.assertEqual(list(rows.values()), [struct.pack('<256f', 1.0, *([0.0]*255))])
+    index.search([str(source)], 'car')
+    self.assertEqual(calls, ['Document', 'CodeRetrieval', 'CodeRetrieval'])
+   finally:
+    index.close()
+
  def test_semantic_discovery_cache_change_and_source_scope(self):
   with tempfile.TemporaryDirectory()as d:
    root=pathlib.Path(d);a=root/'a.rs';b=root/'b.py';a.write_text('fn car() {}\n');b.write_text('def cake(): pass\n');enc=Encoder();index=m.Index(root/'cache.sqlite',enc,'test-revision')
@@ -63,12 +99,15 @@ class OllamaEncoderTests(unittest.TestCase):
   self.assertEqual(calls,[])
   vectors=encoder.encode(['example.py\ndef car(): pass'],'Document')
   encoder.encode(['car engine'],'CodeRetrieval')
-  self.assertEqual(len(vectors[0]),768);self.assertEqual(vectors[0][0],1.0)
+  self.assertEqual(len(vectors[0]),256);self.assertEqual(vectors[0][0],1.0)
   self.assertEqual([r.full_url for r,_ in calls],['http://127.0.0.1:11434/api/tags','http://127.0.0.1:11434/api/embed','http://127.0.0.1:11434/api/embed'])
   request=calls[1][0];payload=json.loads(request.data)
   self.assertEqual(payload['model'],m.OLLAMA_MODEL);self.assertEqual(payload['keep_alive'],'5m')
+  self.assertEqual(payload['dimensions'],256)
   self.assertEqual(payload['input'],['title: none | text: example.py\ndef car(): pass'])
-  self.assertEqual(json.loads(calls[2][0].data)['input'],['task: code retrieval | query: car engine'])
+  query_payload=json.loads(calls[2][0].data)
+  self.assertEqual(query_payload['input'],['task: code retrieval | query: car engine'])
+  self.assertEqual(query_payload['dimensions'],256)
   self.assertEqual(encoder.stats['load_duration_ns'],123)
  def test_rejects_a_different_local_model_digest(self):
   class Response:
@@ -80,15 +119,15 @@ class OllamaEncoderTests(unittest.TestCase):
   encoder=m.OllamaEncoder('http://127.0.0.1:11434',Opener(lambda request,timeout:Response()))
   with self.assertRaisesRegex(ValueError,'pinned Ollama model'):
    encoder.encode(['x'],'CodeRetrieval')
- def test_rejects_non_768_dimension_response(self):
+ def test_rejects_legacy_768_dimension_response(self):
   class Response:
    def __enter__(self):return self
    def __exit__(self,*args):pass
    def read(self,size=-1):
-    value=json.dumps({'model':m.OLLAMA_MODEL,'embeddings':[[1.0]*512]}).encode()
+    value=json.dumps({'model':m.OLLAMA_MODEL,'embeddings':[[1.0]*768]}).encode()
     return value if size<0 else value[:size]
   encoder=m.OllamaEncoder('http://127.0.0.1:11434',Opener(lambda request,timeout:Response()))
   encoder.verified=True
-  with self.assertRaisesRegex(ValueError,'768'):
+  with self.assertRaisesRegex(ValueError,'256'):
    encoder.encode(['x'],'CodeRetrieval')
 if __name__=='__main__':unittest.main()

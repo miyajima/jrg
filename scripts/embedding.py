@@ -25,10 +25,10 @@ MODEL = "google/embeddinggemma-2"
 OLLAMA_MODEL = "embeddinggemma-2:270m-bf16-text"
 OLLAMA_DIGEST = "afeb999480b2a5e48b590fc0583f8cbc7d206b74156feaead3a7840b81719295"
 WIRE_REVISION = "914f7f89142e33e77833254d9c9b90c3cef7303b"
-CACHE_REVISION = f"ollama:{OLLAMA_DIGEST}"
+DIMENSION = 256
+CACHE_REVISION = f"ollama:{OLLAMA_DIGEST}:dimensions={DIMENSION}"
 API_URL = "http://127.0.0.1:11434"
 KEEP_ALIVE = "5m"
-DIMENSION = 768
 MAX_SOURCE = 4 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
 PROMPTS = {
@@ -109,6 +109,7 @@ class OllamaEncoder:
                 "model": OLLAMA_MODEL,
                 "input": [PROMPTS[prompt_name] + text for text in texts],
                 "keep_alive": KEEP_ALIVE,
+                "dimensions": DIMENSION,
             },
         )
         if not isinstance(response, dict) or response.get("model") != OLLAMA_MODEL:
@@ -120,7 +121,7 @@ class OllamaEncoder:
         normalized = []
         for vector in vectors:
             if not isinstance(vector, list) or len(vector) != DIMENSION:
-                raise ValueError("Ollama embedding must have 768 dimensions")
+                raise ValueError(f"Ollama embedding must have {DIMENSION} dimensions")
             values = [float(value) for value in vector]
             if not all(math.isfinite(value) for value in values):
                 raise ValueError("Ollama embedding contains a non-finite value")

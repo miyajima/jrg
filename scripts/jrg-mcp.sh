@@ -13,7 +13,7 @@ binary=${HOME:?HOME is not set}/.local/bin/jrg
 session_dir=$(mktemp -d "${TMPDIR:-/tmp}/jrg-mcp.XXXXXX")
 child=
 embedding_child=
-unset JRG_EMBEDDING_SOCKET
+unset JRG_EMBEDDING_SOCKET JRG_EMBEDDING_DIMENSIONS
 cleanup() {
     if [ -n "$child" ]; then
         kill "$child" 2>/dev/null || :
@@ -31,13 +31,14 @@ trap 'exit 143' TERM
 
 if [ "${JRG_EMBEDDING_ENABLED:-0}" = "1" ]; then
     cache_dir=${HOME}/Library/Caches/jrg-embedding
+    embedding_dimensions=256
     embedding_socket=$session_dir/embedding.sock
     if mkdir -p "$cache_dir" 2>/dev/null; then
         chmod 700 "$cache_dir" 2>/dev/null || :
         touch "$cache_dir/runtime.jsonl" 2>/dev/null || :
         chmod 600 "$cache_dir/runtime.jsonl" 2>/dev/null || :
         JRG_EMBEDDING_PARENT_PID=$$ python3 "$script_dir/embedding.py" \
-            --cache "$cache_dir/vectors.sqlite3" \
+            --cache "$cache_dir/vectors-$embedding_dimensions.sqlite3" \
             --socket "$embedding_socket" \
             --log "$cache_dir/runtime.jsonl" \
             >/dev/null 2>&1 &
@@ -54,7 +55,8 @@ if [ "${JRG_EMBEDDING_ENABLED:-0}" = "1" ]; then
         done
         if [ -S "$embedding_socket" ]; then
             JRG_EMBEDDING_SOCKET=$embedding_socket
-            export JRG_EMBEDDING_SOCKET
+            JRG_EMBEDDING_DIMENSIONS=$embedding_dimensions
+            export JRG_EMBEDDING_SOCKET JRG_EMBEDDING_DIMENSIONS
         elif [ -n "$embedding_child" ]; then
             kill "$embedding_child" 2>/dev/null || :
             wait "$embedding_child" 2>/dev/null || :

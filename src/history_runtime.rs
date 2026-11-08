@@ -108,9 +108,14 @@ impl Runtime {
             let mut conditions = json!({
                 "policy":"history-score-v1", "syntax":"ast-grep-0.45.1-anchor-v1",
                 "cwd":cwd.strip_prefix(&repo.root).unwrap_or(&cwd).to_string_lossy(),
-                "embedding": if std::env::var_os("JRG_EMBEDDING_SOCKET").is_some() {
-                    "google/embeddinggemma-2@914f7f89142e33e77833254d9c9b90c3cef7303b/Document/windows80-4000-overlap20"
-                } else { "unconfigured" },
+                "embedding": match (
+                    std::env::var_os("JRG_EMBEDDING_SOCKET"),
+                    std::env::var("JRG_EMBEDDING_DIMENSIONS").as_deref(),
+                ) {
+                    (None, _) => "unconfigured",
+                    (Some(_), Ok("256")) => "google/embeddinggemma-2@914f7f89142e33e77833254d9c9b90c3cef7303b/dimensions=256/Document/windows80-4000-overlap20",
+                    (Some(_), _) => "google/embeddinggemma-2@914f7f89142e33e77833254d9c9b90c3cef7303b/Document/windows80-4000-overlap20",
+                },
                 "operations":operations,"requested_paths":requested_paths,
                 "patterns":args.patterns,"pattern":args.pattern,
                 "paths":args.paths.iter().map(|p| Self::relative_path(p,&repo.root,&cwd)).collect::<Vec<_>>(),

@@ -10,12 +10,14 @@
 - 各埋め込み要求は `keep_alive=5m` を指定する。Ollama は同じモデルへの最後の要求から 5 分後にメモリーを解放し、次の要求で再ロードする。OrgBrain もこのモデルを共有するため、タイマーは両方の利用を含む。jrg は Ollama 全体の保持設定を変更せず、明示的な unload も送らない。
 - 使用するタグは `embeddinggemma-2:270m-bf16-text`、ダイジェストは `afeb999480b2a5e48b590fc0583f8cbc7d206b74156feaead3a7840b81719295`。埋め込み要求の形式と保持時間は[Ollama の API 仕様](https://github.com/ollama/ollama/blob/main/docs/api.md#generate-embeddings)に従う。
 - ローカルの Ollama タグは SHA-256 ダイジェストで固定する。タグがない、またはダイジェストが違う場合は、検索結果を不正なものとして扱い jrg が字句検索へ戻る。
-- 既存インストール済み jrg バイナリとの互換性のため、Unix 応答には従来の `google/embeddinggemma-2` revision を維持する。実行時の Ollama artifact は別の完全な SHA-256 で検証し、SQLite のキャッシュキーにもその Ollama digest を使う。
-- `Document` と `CodeRetrieval` の入力には[固定した Google モデル版](https://huggingface.co/google/embeddinggemma-2/blob/914f7f89142e33e77833254d9c9b90c3cef7303b/README.md)の公式タスク接頭辞を付け、768 次元の有限なベクトルだけを受け付ける。
+- 既存インストール済み jrg バイナリとの互換性のため、Unix 応答には従来の `google/embeddinggemma-2` revision を維持する。実行時の Ollama artifact は完全な SHA-256 で検証する。
+- `Document` と `CodeRetrieval` の入力には[固定した Google モデル版](https://huggingface.co/google/embeddinggemma-2/blob/914f7f89142e33e77833254d9c9b90c3cef7303b/README.md)の公式タスク接頭辞を付ける。Ollama に `dimensions: 256` を指定し、256 次元の有限なベクトルだけを受け付ける。
 
 ## キャッシュとデータ
 
-埋め込みベクトルの SQLite キャッシュは `~/Library/Caches/jrg-embedding/vectors.sqlite3` に保存する。キャッシュキーには固定モデル、プロンプト、ウィンドウ方式と原文内容のハッシュを含める。モデルがメモリーから解放されてもキャッシュは残り、ファイルを編集すると次の検索で変更部分を自動計算する。
+256 次元の埋め込みは `~/Library/Caches/jrg-embedding/vectors-256.sqlite3` に保存する。キャッシュキーには Ollama のモデルダイジェスト、次元、プロンプト、ウィンドウ方式と原文内容のハッシュを含める。従来の768次元の `vectors.sqlite3` はそのまま残し、256次元の初回検索で必要な範囲のベクトルを新しく作る。モデルがメモリーから解放されてもキャッシュは残り、ファイルを編集すると次の検索で変更部分を自動計算する。
+
+起動スクリプトは jrg にも次元を伝え、256 次元の検索では768次元の検索履歴による順位調整を引き継がない。
 
 Ollama に送るのは localhost 内の埋め込み要求だけ。`runtime.jsonl` にはモデル識別子、件数、所要時間とエラー種別を記録し、検索語・ファイルパス・原文は記録しない。ディレクトリとファイルは所有者だけが読める権限で作る。
 

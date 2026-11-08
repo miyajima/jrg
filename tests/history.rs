@@ -473,6 +473,33 @@ fn mcp_returns_feedback_ids_and_forces_agent_provenance() {
 }
 
 #[test]
+fn embedding_dimensions_separate_history_keys_for_the_same_search() {
+    let (root, state) = fixture();
+    let query_key = |dimensions: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jrg"));
+        command
+            .current_dir(root.path())
+            .env_remove("JRG_HISTORY")
+            .env_remove("JRG_EMBEDDING_DIMENSIONS")
+            .env("JRG_STATE_DIR", state.path())
+            .env("JRG_EMBEDDING_SOCKET", root.path().join("embedding.sock"))
+            .args(["--smart", "alpha", "x.rs"]);
+        if let Some(dimensions) = dimensions {
+            command.env("JRG_EMBEDDING_DIMENSIONS", dimensions);
+        }
+        assert!(command.output().unwrap().status.success());
+        last_request(root.path(), state.path())["query_key"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let legacy = query_key(None);
+    let reduced = query_key(Some("256"));
+    assert_ne!(legacy, reduced);
+    assert_eq!(query_key(Some("256")), reduced);
+}
+
+#[test]
 fn duplicate_scopes_and_different_conditions_do_not_reuse_feedback() {
     let (root, state) = fixture();
     let args = ["--smart", "--intent", "review", "alpha", "."];
