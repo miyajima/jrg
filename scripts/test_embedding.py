@@ -9,7 +9,7 @@ class Encoder:
   self.calls.append((list(texts),prompt_name))
   return [[float('car' in t or 'vehicle' in t),float('cake' in t or 'baking' in t),0.]for t in texts]
 class IndexTests(unittest.TestCase):
- def test_default_index_does_not_reuse_legacy_768_vectors(self):
+ def test_default_index_does_not_reuse_legacy_or_bf16_vectors(self):
   with tempfile.TemporaryDirectory() as d:
    root=pathlib.Path(d)
    source=root/'a.py'
@@ -25,12 +25,18 @@ class IndexTests(unittest.TestCase):
      calls.append(prompt_name)
      return [[1.0]+[0.0]*(self.dimensions-1) for _ in texts]
 
-   legacy=m.Index(cache, FixedEncoder(768), revision=f'ollama:{m.OLLAMA_DIGEST}')
+   bf16_revision='ollama:afeb999480b2a5e48b590fc0583f8cbc7d206b74156feaead3a7840b81719295'
+   legacy=m.Index(cache, FixedEncoder(768), revision=bf16_revision)
    legacy.search([str(source)], 'vehicle')
    legacy_rows=legacy.db.execute('SELECT key, vector FROM vectors').fetchall()
    legacy.close()
    self.assertEqual(len(legacy_rows), 1)
    self.assertEqual(len(legacy_rows[0][1]), 768*4)
+   bf16=m.Index(cache, FixedEncoder(256), revision=bf16_revision+':dimensions=256')
+   bf16.search([str(source)], 'vehicle')
+   bf16_rows=dict(bf16.db.execute('SELECT key, vector FROM vectors'))
+   bf16.close()
+   self.assertEqual(len(bf16_rows), 2)
    calls.clear()
 
    index=m.Index(cache, FixedEncoder(256))
@@ -38,7 +44,8 @@ class IndexTests(unittest.TestCase):
     self.assertEqual(index.search([str(source)], 'vehicle')[0]['text'], 'def car(): pass')
     self.assertEqual(calls, ['Document', 'CodeRetrieval'])
     rows=dict(index.db.execute('SELECT key, vector FROM vectors'))
-    self.assertEqual(rows.pop(legacy_rows[0][0]), legacy_rows[0][1])
+    for key, vector in bf16_rows.items():
+     self.assertEqual(rows.pop(key), vector)
     self.assertEqual(list(rows.values()), [struct.pack('<256f', 1.0, *([0.0]*255))])
     index.search([str(source)], 'car')
     self.assertEqual(calls, ['Document', 'CodeRetrieval', 'CodeRetrieval'])
@@ -84,6 +91,8 @@ class OllamaEncoderTests(unittest.TestCase):
    index.close()
  def test_is_lazy_and_uses_pinned_model_prompts_and_five_minute_keepalive(self):
   calls=[]
+  model='embeddinggemma-2:270m-q8_0-text'
+  digest='c21dd30c1e38444d3b4faa091407b6fa97221447b4965d74931d43d7f09bbbfd'
   class Response:
    def __init__(self,value):self.value=json.dumps(value).encode()
    def __enter__(self):return self
@@ -92,9 +101,9 @@ class OllamaEncoderTests(unittest.TestCase):
   def open_url(request,timeout):
    calls.append((request,timeout))
    if request.full_url.endswith('/api/tags'):
-    return Response({'models':[{'name':m.OLLAMA_MODEL,'digest':m.OLLAMA_DIGEST}]})
+    return Response({'models':[{'name':model,'digest':digest}]})
    payload=json.loads(request.data)
-   return Response({'model':m.OLLAMA_MODEL,'embeddings':[[1.0]+[0.0]*(m.DIMENSION-1) for _ in payload['input']],'load_duration':123 if len(calls)==2 else 0,'total_duration':456})
+   return Response({'model':model,'embeddings':[[1.0]+[0.0]*(m.DIMENSION-1) for _ in payload['input']],'load_duration':123 if len(calls)==2 else 0,'total_duration':456})
   encoder=m.OllamaEncoder('http://127.0.0.1:11434',Opener(open_url))
   self.assertEqual(calls,[])
   vectors=encoder.encode(['example.py\ndef car(): pass'],'Document')
@@ -102,7 +111,7 @@ class OllamaEncoderTests(unittest.TestCase):
   self.assertEqual(len(vectors[0]),256);self.assertEqual(vectors[0][0],1.0)
   self.assertEqual([r.full_url for r,_ in calls],['http://127.0.0.1:11434/api/tags','http://127.0.0.1:11434/api/embed','http://127.0.0.1:11434/api/embed'])
   request=calls[1][0];payload=json.loads(request.data)
-  self.assertEqual(payload['model'],m.OLLAMA_MODEL);self.assertEqual(payload['keep_alive'],'5m')
+  self.assertEqual(payload['model'],model);self.assertEqual(payload['keep_alive'],'5m')
   self.assertEqual(payload['dimensions'],256)
   self.assertEqual(payload['input'],['title: none | text: example.py\ndef car(): pass'])
   query_payload=json.loads(calls[2][0].data)

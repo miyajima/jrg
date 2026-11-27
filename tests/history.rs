@@ -473,19 +473,23 @@ fn mcp_returns_feedback_ids_and_forces_agent_provenance() {
 }
 
 #[test]
-fn embedding_dimensions_separate_history_keys_for_the_same_search() {
+fn embedding_dimensions_and_model_separate_history_keys_for_the_same_search() {
     let (root, state) = fixture();
-    let query_key = |dimensions: Option<&str>| {
+    let query_key = |dimensions: Option<&str>, model: Option<&str>| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_jrg"));
         command
             .current_dir(root.path())
             .env_remove("JRG_HISTORY")
             .env_remove("JRG_EMBEDDING_DIMENSIONS")
+            .env_remove("JRG_EMBEDDING_MODEL")
             .env("JRG_STATE_DIR", state.path())
             .env("JRG_EMBEDDING_SOCKET", root.path().join("embedding.sock"))
             .args(["--smart", "alpha", "x.rs"]);
         if let Some(dimensions) = dimensions {
             command.env("JRG_EMBEDDING_DIMENSIONS", dimensions);
+        }
+        if let Some(model) = model {
+            command.env("JRG_EMBEDDING_MODEL", model);
         }
         assert!(command.output().unwrap().status.success());
         last_request(root.path(), state.path())["query_key"]
@@ -493,10 +497,13 @@ fn embedding_dimensions_separate_history_keys_for_the_same_search() {
             .unwrap()
             .to_owned()
     };
-    let legacy = query_key(None);
-    let reduced = query_key(Some("256"));
+    let legacy = query_key(None, None);
+    let reduced = query_key(Some("256"), None);
+    let q8_model = Some("embeddinggemma-2:270m-q8_0-text");
+    let q8 = query_key(Some("256"), q8_model);
     assert_ne!(legacy, reduced);
-    assert_eq!(query_key(Some("256")), reduced);
+    assert_ne!(q8, reduced);
+    assert_eq!(query_key(Some("256"), q8_model), q8);
 }
 
 #[test]

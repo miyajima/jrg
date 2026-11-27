@@ -13,7 +13,7 @@ binary=${HOME:?HOME is not set}/.local/bin/jrg
 session_dir=$(mktemp -d "${TMPDIR:-/tmp}/jrg-mcp.XXXXXX")
 child=
 embedding_child=
-unset JRG_EMBEDDING_SOCKET JRG_EMBEDDING_DIMENSIONS
+unset JRG_EMBEDDING_SOCKET JRG_EMBEDDING_DIMENSIONS JRG_EMBEDDING_MODEL
 cleanup() {
     if [ -n "$child" ]; then
         kill "$child" 2>/dev/null || :
@@ -56,7 +56,8 @@ if [ "${JRG_EMBEDDING_ENABLED:-0}" = "1" ]; then
         if [ -S "$embedding_socket" ]; then
             JRG_EMBEDDING_SOCKET=$embedding_socket
             JRG_EMBEDDING_DIMENSIONS=$embedding_dimensions
-            export JRG_EMBEDDING_SOCKET JRG_EMBEDDING_DIMENSIONS
+            JRG_EMBEDDING_MODEL=embeddinggemma-2:270m-q8_0-text
+            export JRG_EMBEDDING_SOCKET JRG_EMBEDDING_DIMENSIONS JRG_EMBEDDING_MODEL
         elif [ -n "$embedding_child" ]; then
             kill "$embedding_child" 2>/dev/null || :
             wait "$embedding_child" 2>/dev/null || :

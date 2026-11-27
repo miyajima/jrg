@@ -22,8 +22,8 @@ import urllib.parse
 import urllib.request
 
 MODEL = "google/embeddinggemma-2"
-OLLAMA_MODEL = "embeddinggemma-2:270m-bf16-text"
-OLLAMA_DIGEST = "afeb999480b2a5e48b590fc0583f8cbc7d206b74156feaead3a7840b81719295"
+OLLAMA_MODEL = "embeddinggemma-2:270m-q8_0-text"
+OLLAMA_DIGEST = "c21dd30c1e38444d3b4faa091407b6fa97221447b4965d74931d43d7f09bbbfd"
 WIRE_REVISION = "914f7f89142e33e77833254d9c9b90c3cef7303b"
 DIMENSION = 256
 CACHE_REVISION = f"ollama:{OLLAMA_DIGEST}:dimensions={DIMENSION}"

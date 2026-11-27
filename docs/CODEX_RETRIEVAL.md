@@ -204,7 +204,7 @@ JSON/schemaに直接対応するテストは既存6枠のうち最大2枠を優�
 
 `review`は、`JRG_EMBEDDING_SOCKET`が設定されている場合だけ、ローカルのEmbeddingGemma 2候補をBM25の候補へ加え、ファイル単位のreciprocal rank fusionで順位を決める。未設定時は従来の語彙検索を使う。`locate`、通常検索、正規化・機械出力は埋め込みを使わない。
 
-`scripts/embedding.py`は、公式`google/embeddinggemma-2`のリビジョン`914f7f89142e33e77833254d9c9b90c3cef7303b`をローカルファイルから読み込むUnix socketサービス。モデルの取得は別操作とし、実行中は`local_files_only=True`。別モデルや外部APIへの切替はない。ライセンスはApache 2.0。sentence-transformers 6.1以降、transformers 5.18以降、PyTorch、Pillow、Torchvisionが必要。引数は`--help`を参照。モデル・SQLiteキャッシュ・socket・ログはGit管理外の専用ディレクトリに置く。
+`scripts/embedding.py`は、ローカルのOllamaに埋め込みを要求するUnixソケットサービス。既定はテキスト専用の8ビット版`embeddinggemma-2:270m-q8_0-text`。モデルの準備と運用方法は[Ollama ブリッジ](EMBEDDING_OLLAMA.md)を参照。
 
 当初はテキストのみの768次元・float32で、モデル入力は2,048トークンまでだった。[Ollama ブリッジ](EMBEDDING_OLLAMA.md)では256次元のfloat32ベクトルを別のSQLiteに保存する。文書は公式`Document`、クエリは`CodeRetrieval`のprefixを使う。候補用の窓は最大80行/4,000文字、20行重複（単一の長い行は1行）。返す根拠は原文から取得し、切れたベクトルを完全な証拠とは扱わない。索引はファイル内容・モデル版・次元・prefix・分割方式でキャッシュし、毎回現在のソースを確認する。1回の索引対象は最大8,192ファイル/64 MiB、各ファイル最大4 MiB。非UTF8・バイナリ・symlinkを除外する。
 

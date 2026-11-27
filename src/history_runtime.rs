@@ -105,16 +105,17 @@ impl Runtime {
                 }
                 true
             });
+            let embedding_configured = std::env::var_os("JRG_EMBEDDING_SOCKET").is_some();
             let mut conditions = json!({
                 "policy":"history-score-v1", "syntax":"ast-grep-0.45.1-anchor-v1",
                 "cwd":cwd.strip_prefix(&repo.root).unwrap_or(&cwd).to_string_lossy(),
                 "embedding": match (
-                    std::env::var_os("JRG_EMBEDDING_SOCKET"),
+                    embedding_configured,
                     std::env::var("JRG_EMBEDDING_DIMENSIONS").as_deref(),
                 ) {
-                    (None, _) => "unconfigured",
-                    (Some(_), Ok("256")) => "google/embeddinggemma-2@914f7f89142e33e77833254d9c9b90c3cef7303b/dimensions=256/Document/windows80-4000-overlap20",
-                    (Some(_), _) => "google/embeddinggemma-2@914f7f89142e33e77833254d9c9b90c3cef7303b/Document/windows80-4000-overlap20",
+                    (false, _) => "unconfigured",
+                    (true, Ok("256")) => "google/embeddinggemma-2@914f7f89142e33e77833254d9c9b90c3cef7303b/dimensions=256/Document/windows80-4000-overlap20",
+                    (true, _) => "google/embeddinggemma-2@914f7f89142e33e77833254d9c9b90c3cef7303b/Document/windows80-4000-overlap20",
                 },
                 "operations":operations,"requested_paths":requested_paths,
                 "patterns":args.patterns,"pattern":args.pattern,
@@ -129,6 +130,10 @@ impl Runtime {
                 "globs":args.globs,"max_count":args.max_count,"max_tokens":args.max_tokens,
                 "discovery_limit":args.discovery_limit,"block_context":args.block_context,
             });
+            let embedding_model = std::env::var("JRG_EMBEDDING_MODEL");
+            if let (true, Ok(model)) = (embedding_configured, embedding_model) {
+                conditions["embedding_model"] = model.into();
+            }
             if args.resume {
                 conditions["resume"] = true.into();
             }
