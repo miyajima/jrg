@@ -636,6 +636,10 @@ fn standard_worktrees_share_history_without_a_git_executable() {
     let out = Command::new(env!("CARGO_BIN_EXE_jrg"))
         .current_dir(&checkout)
         .env("PATH", "")
+        // Ambient Git overrides intentionally require the Git executable.
+        .env_remove("GIT_CONFIG_COUNT")
+        .env_remove("GIT_CEILING_DIRECTORIES")
+        .env_remove("GIT_DISCOVERY_ACROSS_FILESYSTEM")
         .env_remove("JRG_HISTORY")
         .env("JRG_STATE_DIR", state.path())
         .args(args)

@@ -2,6 +2,18 @@
 /dist/
 __pycache__/
 *.pyc
+
+# Local indexes and installer backups.
+/.codegraph/
+/.codex/.config.toml.jrg-backup-*
+
+# Local benchmark output and experiment artifacts.
+/output/embeddinggemma2-*/
+/experiments/**/jrg
+/experiments/**/jrg-[0-9]*.[0-9]*.*[0-9]
+/experiments/**/jrg-capture-probe
+/experiments/**/history-v1.sqlite3
+/experiments/**/history-v1.sqlite3-*
 /DEPLOYMENT.md
 *.log
 .env
