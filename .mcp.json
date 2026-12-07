@@ -3,8 +3,8 @@
     "jrg": {
       "command": "/bin/sh",
       "args": [
-        "/Users/miyajimakazuhiro/projects/jrg/scripts/jrg-mcp.sh",
-        "/Users/miyajimakazuhiro/projects/jrg"
+        "-c",
+        "root=$(git rev-parse --show-toplevel) || exit; exec /bin/sh \"$root/scripts/jrg-mcp.sh\" \"$root\""
       ],
       "type": "stdio"
     }
