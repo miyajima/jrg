@@ -207,7 +207,7 @@ impl Args {
         {
             args.globs = [
                 "*.rs", "*.py", "*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.md",
-                "*.mdx", "*.txt", "*.rst",
+                "*.mdx", "*.txt", "*.rst", "*.astro",
             ]
             .map(str::to_owned)
             .to_vec();

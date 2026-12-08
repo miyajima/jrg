@@ -41,7 +41,18 @@ impl Client {
             if !entry.file_type().is_some_and(|t| t.is_file())
                 || !matches!(
                     entry.path().extension().and_then(|s| s.to_str()),
-                    Some("rs" | "py" | "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs" | "md" | "json")
+                    Some(
+                        "rs" | "py"
+                            | "ts"
+                            | "tsx"
+                            | "js"
+                            | "jsx"
+                            | "mjs"
+                            | "cjs"
+                            | "md"
+                            | "json"
+                            | "astro"
+                    )
                 )
             {
                 continue;

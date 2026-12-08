@@ -27,6 +27,11 @@ mod unix {
             "# Handbook\n\n## Inspection\nInspect the brake.\n### Exceptions\nKeep the brake locked during service.\n## Telemetry\nUNRELATED_SECTION\n",
         )
         .unwrap();
+        fs::write(
+            d.path().join("guide.astro"),
+            "<article>別の売掛債権なら並行利用を検討できます。</article>\n",
+        )
+        .unwrap();
         let sock = d.path().join("s");
         let listener = UnixListener::bind(&sock).unwrap();
         listener.set_nonblocking(true).unwrap();
@@ -55,7 +60,14 @@ mod unix {
                     .iter()
                     .any(|v| v.as_str().unwrap().ends_with("vehicle.rs"))
             );
-            let answer = serde_json::json!({"version":1,"model":"google/embeddinggemma-2","revision":"914f7f89142e33e77833254d9c9b90c3cef7303b","hits":[{"path":root.join("vehicle.rs"),"line":1,"text":"fn car() {","score":0.8},{"path":root.join("guide.md"),"line":1,"text":"# Maintenance policy","score":0.9},{"path":root.join("nested.md"),"line":3,"text":"## Inspection","score":0.8},{"path":"/private/tmp/outside.rs","line":1,"text":"fn stolen() {}","score":0.99}]});
+            assert!(
+                req["files"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|v| v.as_str().unwrap().ends_with("guide.astro"))
+            );
+            let answer = serde_json::json!({"version":1,"model":"google/embeddinggemma-2","revision":"914f7f89142e33e77833254d9c9b90c3cef7303b","hits":[{"path":root.join("vehicle.rs"),"line":1,"text":"fn car() {","score":0.8},{"path":root.join("guide.md"),"line":1,"text":"# Maintenance policy","score":0.9},{"path":root.join("nested.md"),"line":3,"text":"## Inspection","score":0.8},{"path":root.join("guide.astro"),"line":1,"text":"<article>別の売掛債権なら並行利用を検討できます。</article>","score":0.95},{"path":"/private/tmp/outside.rs","line":1,"text":"fn stolen() {}","score":0.99}]});
             writeln!(s, "{answer}").unwrap();
         });
         let out = Command::new(env!("CARGO_BIN_EXE_jrg"))
@@ -90,6 +102,10 @@ mod unix {
             "{text}"
         );
         assert!(!text.contains("UNRELATED_SECTION"), "{text}");
+        assert!(
+            text.contains("別の売掛債権なら並行利用を検討できます"),
+            "{text}"
+        );
         assert!(!text.contains("stolen"));
         assert!(out.status.success(), "{text}");
     }
