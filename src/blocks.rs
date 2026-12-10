@@ -457,7 +457,11 @@ fn yaml_sequence_item(lines: &[&str], hit: usize) -> Option<Range<usize>> {
     (0..=hit).rev().find_map(|start| {
         let item = lines[start].trim_start().strip_prefix("- ")?;
         let (key, _) = item.split_once(':')?;
-        if key.is_empty() || !key.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c)) {
+        if key.is_empty()
+            || !key
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
+        {
             return None;
         }
         let level = indent(lines[start]);
@@ -498,7 +502,9 @@ fn shell_flag_assignments(lines: &[&str], hits: &[usize]) -> EvidenceRanges {
     let mut out = EvidenceRanges::default();
     let mut variables = BTreeSet::new();
     for &hit in hits.iter().filter(|&&hit| {
-        lines.get(hit).is_some_and(|line| !line.trim_start().starts_with('#'))
+        lines
+            .get(hit)
+            .is_some_and(|line| !line.trim_start().starts_with('#'))
     }) {
         for captures in flag_var.captures_iter(lines[hit]) {
             let Some(variable) = captures.get(1).or_else(|| captures.get(2)) else {
@@ -509,14 +515,23 @@ fn shell_flag_assignments(lines: &[&str], hits: &[usize]) -> EvidenceRanges {
                 continue;
             }
             let Some(assignment) = (hit.saturating_sub(128)..hit).rev().find(|&row| {
-                lines[row].trim_start().split_once('=').is_some_and(|(lhs, _)| lhs == variable)
+                lines[row]
+                    .trim_start()
+                    .split_once('=')
+                    .is_some_and(|(lhs, _)| lhs == variable)
             }) else {
                 continue;
             };
             variables.insert(variable);
-            let scope = scopes.iter().filter(|r| r.contains(&assignment) && r.end <= hit)
-                .min_by_key(|r| r.len()).cloned().unwrap_or(assignment..assignment + 1);
-            if scope.len() <= 16 && lines[scope.clone()].iter().map(|s| s.len()).sum::<usize>() <= 2000 {
+            let scope = scopes
+                .iter()
+                .filter(|r| r.contains(&assignment) && r.end <= hit)
+                .min_by_key(|r| r.len())
+                .cloned()
+                .unwrap_or(assignment..assignment + 1);
+            if scope.len() <= 16
+                && lines[scope.clone()].iter().map(|s| s.len()).sum::<usize>() <= 2000
+            {
                 out.selected.push(scope);
             } else {
                 out.limited.push(scope);
@@ -539,7 +554,11 @@ fn evidence_ranges(
     let syntax = crate::syntax::Analysis::get(source, extension);
     let bounded = |r: &Range<usize>| {
         r.len() <= MAX_LINES
-            && lines[r.clone()].iter().map(|line| line.len() + 1).sum::<usize>() <= MAX_BYTES
+            && lines[r.clone()]
+                .iter()
+                .map(|line| line.len() + 1)
+                .sum::<usize>()
+                <= MAX_BYTES
     };
     let nearby = |hit: usize| hit.saturating_sub(2)..(hit + 3).min(lines.len());
     let mut grouped: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
@@ -549,14 +568,19 @@ fn evidence_ranges(
             yaml_sequence_item(&lines, hit)
         } else {
             syntax.as_ref().and_then(|analysis| {
-                analysis.spans.iter()
+                analysis
+                    .spans
+                    .iter()
                     .filter(|span| span.function && (span.start..span.end).contains(&hit))
                     .min_by_key(|span| span.end - span.start)
                     .map(|span| span.start..span.end)
             })
         };
         if let Some(scope) = scope {
-            grouped.entry((scope.start, scope.end)).or_default().push(hit);
+            grouped
+                .entry((scope.start, scope.end))
+                .or_default()
+                .push(hit);
         } else {
             out.selected.push(nearby(hit));
         }
@@ -566,9 +590,10 @@ fn evidence_ranges(
     let origins: Vec<BTreeSet<usize>> = grouped
         .values()
         .map(|rows| {
-            patterns.into_iter().flat_map(|set| {
-                rows.iter().flat_map(|&row| set.matches(lines[row]))
-            }).collect()
+            patterns
+                .into_iter()
+                .flat_map(|set| rows.iter().flat_map(|&row| set.matches(lines[row])))
+                .collect()
         })
         .collect();
     let mut counts = BTreeMap::<usize, usize>::new();
@@ -582,23 +607,30 @@ fn evidence_ranges(
         .keys()
         .zip(&origins)
         .map(|(&(start, end), terms)| {
-            let required = !requirements.literal_hits(lines[start..end].iter().copied()).is_empty();
+            let required = !requirements
+                .literal_hits(lines[start..end].iter().copied())
+                .is_empty();
             if required {
                 anchored_declaration = true;
             }
-            terms.is_empty()
-                || terms.iter().any(|term| counts[term] <= 2)
-                || required
+            terms.is_empty() || terms.iter().any(|term| counts[term] <= 2) || required
         })
         .collect();
     if let (Some(syntax), Some(patterns)) = (&syntax, patterns) {
-        anchored_declaration |= syntax.spans.iter().filter(|span| span.function).any(|span| {
-            grouped.get(&(span.start, span.end)).is_some_and(|rows| {
-                rows.iter().filter(|&&row| row <= span.open).any(|&row| {
-                    patterns.matches(lines[row]).into_iter().any(|term| counts.get(&term).is_some_and(|&n| n <= 2))
+        anchored_declaration |= syntax
+            .spans
+            .iter()
+            .filter(|span| span.function)
+            .any(|span| {
+                grouped.get(&(span.start, span.end)).is_some_and(|rows| {
+                    rows.iter().filter(|&&row| row <= span.open).any(|&row| {
+                        patterns
+                            .matches(lines[row])
+                            .into_iter()
+                            .any(|term| counts.get(&term).is_some_and(|&n| n <= 2))
+                    })
                 })
-            })
-        });
+            });
     }
     let yaml = matches!(extension, "yaml" | "yml");
     let anchored = (yaml || anchored_declaration) && preferred.iter().any(|&keep| keep);
@@ -621,8 +653,12 @@ fn evidence_ranges(
                 *keep |= terms.is_empty();
             }
         }
-        let mut covered: BTreeSet<_> = origins.iter().zip(&preferred)
-            .filter(|(_, keep)| **keep).flat_map(|(ids, _)| ids.iter().copied()).collect();
+        let mut covered: BTreeSet<_> = origins
+            .iter()
+            .zip(&preferred)
+            .filter(|(_, keep)| **keep)
+            .flat_map(|(ids, _)| ids.iter().copied())
+            .collect();
         // Retain the strongest example for each term still missing.
         for index in ranked {
             if !preferred[index] && !origins[index].is_subset(&covered) {
@@ -649,7 +685,11 @@ fn evidence_ranges(
         }
     }
     if let Some(analysis) = syntax.filter(|_| !local_hits.is_empty()) {
-        out.selected.extend(enclosing_ranges(source, &local_hits, extension, false, false).into_iter().filter(bounded));
+        out.selected.extend(
+            enclosing_ranges(source, &local_hits, extension, false, false)
+                .into_iter()
+                .filter(bounded),
+        );
         for predicate in &analysis.predicates {
             if local_hits.iter().any(|hit| predicate.branch.contains(hit)) {
                 if bounded(&predicate.rows) {
@@ -661,7 +701,8 @@ fn evidence_ranges(
         }
     }
     out.selected.extend(local_hits.into_iter().map(nearby));
-    out.limited.extend(limited.into_iter().map(|(start, end)| start..end));
+    out.limited
+        .extend(limited.into_iter().map(|(start, end)| start..end));
     if matches!(extension, "sh" | "bash" | "zsh") {
         let assignments = shell_flag_assignments(&lines, hits);
         out.selected.extend(assignments.selected);
@@ -929,10 +970,20 @@ impl Evidence {
                     .and_then(|s| s.to_str())
                     .unwrap_or("");
                 if args.intent == Intent::Evidence {
-                    let scopes = evidence_ranges(&text, &hits, extension, patterns.as_ref(), &self.requirements);
+                    let scopes = evidence_ranges(
+                        &text,
+                        &hits,
+                        extension,
+                        patterns.as_ref(),
+                        &self.requirements,
+                    );
                     self.scope_limited += scopes.limited.len();
                     self.messages.extend(scopes.limited.iter().take(4).map(|r| {
-                        format!("evidence_scope {path}:{}-{} (scope_limited; read only missing lines)", r.start + 1, r.end)
+                        format!(
+                            "evidence_scope {path}:{}-{} (scope_limited; read only missing lines)",
+                            r.start + 1,
+                            r.end
+                        )
                     }));
                     let available_hints = 6usize.saturating_sub(self.evidence_unselected);
                     self.evidence_unselected += scopes.unselected.len();
@@ -940,7 +991,10 @@ impl Evidence {
                         let heading: String = self.files[&path][r.start].trim().chars().take(100).collect();
                         format!("evidence_scope {path}:{}-{} (unselected; lower-ranked matches) | {heading}", r.start + 1, r.end)
                     }));
-                    self.ranges.entry(path).or_default().extend(scopes.selected.into_iter().map(|r| (r, SCOPE)));
+                    self.ranges
+                        .entry(path)
+                        .or_default()
+                        .extend(scopes.selected.into_iter().map(|r| (r, SCOPE)));
                     continue;
                 }
                 if crate::syntax::parse(&text, extension).is_none() {
@@ -1729,7 +1783,7 @@ impl Evidence {
         if assertions.is_empty() {
             return None;
         }
-        let mut ranges = vec![header.start..header.open + 1];
+        let mut ranges = std::iter::once(header.start..header.open + 1).collect::<Vec<_>>();
         for &hit in &candidate.hits {
             if !(header.open + 1..candidate.span.end).contains(&hit) {
                 continue;
@@ -1751,7 +1805,7 @@ impl Evidence {
             return None;
         }
         for predicate in &analysis.predicates {
-            if predicate.rows.start >= header.open + 1
+            if predicate.rows.start > header.open
                 && predicate.rows.end <= candidate.span.end
                 && ranges
                     .iter()
@@ -1783,21 +1837,26 @@ impl Evidence {
                 .unwrap_or("");
             let mut ranges = enclosing_ranges(&source, &candidate.hits, ext, true, false);
             if let Some(analysis) = crate::syntax::Analysis::get(&source, ext) {
-                ranges.extend(analysis.predicates.iter().filter_map(|predicate| {
-                    (candidate.span.start <= predicate.rows.start
-                        && predicate.rows.end <= candidate.span.end
-                        && predicate.rows.len() <= MAX_BLOCK
-                        && self.files[&candidate.path][predicate.rows.clone()]
-                            .iter()
-                            .map(String::len)
-                            .sum::<usize>()
-                            <= 12000
-                        && candidate
-                            .hits
-                            .iter()
-                            .any(|hit| predicate.branch.contains(hit)))
-                    .then(|| predicate.rows.clone())
-                }));
+                ranges.extend(
+                    analysis
+                        .predicates
+                        .iter()
+                        .filter(|predicate| {
+                            candidate.span.start <= predicate.rows.start
+                                && predicate.rows.end <= candidate.span.end
+                                && predicate.rows.len() <= MAX_BLOCK
+                                && self.files[&candidate.path][predicate.rows.clone()]
+                                    .iter()
+                                    .map(String::len)
+                                    .sum::<usize>()
+                                    <= 12000
+                                && candidate
+                                    .hits
+                                    .iter()
+                                    .any(|hit| predicate.branch.contains(hit))
+                        })
+                        .map(|predicate| predicate.rows.clone()),
+                );
             }
             crate::session::Session::merge(ranges)
         }
@@ -2025,13 +2084,17 @@ impl Evidence {
         self.semantic_ranks.clear();
         let lexical_hit = capture.lines.iter().any(|line| line.selected);
         let semantic = args.semantic_query.as_deref().filter(|_| {
-            let exact = search_complete && self.complete_lexical_definitions(args, &capture).is_some();
+            let exact =
+                search_complete && self.complete_lexical_definitions(args, &capture).is_some();
             if exact {
-                self.messages.push("review: unique exact definitions; embedding skipped".into());
+                self.messages
+                    .push("review: unique exact definitions; embedding skipped".into());
             }
             !exact
         });
-        match semantic.map_or(Ok(None), |query| crate::embedding::Client::search(args, query)) {
+        match semantic.map_or(Ok(None), |query| {
+            crate::embedding::Client::search(args, query)
+        }) {
             Ok(Some(candidates)) => {
                 self.messages.push(candidates.note);
                 self.semantic_ranks = candidates.ranks;
@@ -2917,14 +2980,15 @@ impl Evidence {
                 "# rank=bm25 candidates=captured (not an absence proof)\n".to_owned()
             } else {
                 String::new()
-            } + &self.evidence_omission_footer() + &if self.scope_limited > 0 {
-                format!(
-                    "# scope_limited={} (local scopes; not full functions)\n",
-                    self.scope_limited
-                )
-            } else {
-                String::new()
-            }
+            } + &self.evidence_omission_footer()
+                + &if self.scope_limited > 0 {
+                    format!(
+                        "# scope_limited={} (local scopes; not full functions)\n",
+                        self.scope_limited
+                    )
+                } else {
+                    String::new()
+                }
         };
         // Reserve the worst bounded counters before packing any source rows.
         let reserve = mapping.text.clone() + &footer(999999, 999999, 999999);
@@ -3113,7 +3177,10 @@ impl Evidence {
         if self.evidence_unselected == 0 {
             String::new()
         } else {
-            format!("# evidence unselected={} (not pending; narrow the search or read a hinted range)\n", self.evidence_unselected)
+            format!(
+                "# evidence unselected={} (not pending; narrow the search or read a hinted range)\n",
+                self.evidence_unselected
+            )
         }
     }
 
@@ -3158,14 +3225,15 @@ impl Evidence {
                             .join("; ")
                     )
                 }
-            ) + &self.evidence_omission_footer() + &if self.scope_limited > 0 {
-                format!(
-                    "# scope_limited={} (local scopes; not full functions)\n",
-                    self.scope_limited
-                )
-            } else {
-                String::new()
-            }
+            ) + &self.evidence_omission_footer()
+                + &if self.scope_limited > 0 {
+                    format!(
+                        "# scope_limited={} (local scopes; not full functions)\n",
+                        self.scope_limited
+                    )
+                } else {
+                    String::new()
+                }
         };
         let notes = self
             .messages

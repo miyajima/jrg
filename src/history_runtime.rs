@@ -108,7 +108,8 @@ impl Runtime {
             let embedding_requested = args.semantic_query.is_some()
                 || operations.as_ref().is_some_and(|plan| {
                     plan["operations"].as_array().is_some_and(|ops| {
-                        ops.iter().any(|op| op["search"]["semantic_query"].is_string())
+                        ops.iter()
+                            .any(|op| op["search"]["semantic_query"].is_string())
                     })
                 });
             let embedding_configured =

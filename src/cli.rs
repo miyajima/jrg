@@ -210,8 +210,10 @@ impl Args {
         let explicit_context = ["context", "before_context", "after_context"]
             .iter()
             .any(|name| matches.value_source(name) == Some(ValueSource::CommandLine));
-        if matches!(args.intent, Intent::Explain | Intent::Review | Intent::Evidence)
-            && !explicit_context
+        if matches!(
+            args.intent,
+            Intent::Explain | Intent::Review | Intent::Evidence
+        ) && !explicit_context
         {
             if args.intent != Intent::Evidence {
                 args.context = 3;
@@ -234,7 +236,10 @@ impl Args {
             args.snippet_chars = 320;
         }
         if args.smart && matches.value_source("max_tokens") != Some(ValueSource::CommandLine) {
-            if args.batch.is_some() || args.resume || matches!(args.intent, Intent::Review | Intent::Evidence) {
+            if args.batch.is_some()
+                || args.resume
+                || matches!(args.intent, Intent::Review | Intent::Evidence)
+            {
                 args.max_tokens = 24000;
             } else if args.block_context {
                 args.max_tokens = 16000;

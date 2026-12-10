@@ -124,7 +124,13 @@ mod unix {
             let out = Command::new(env!("CARGO_BIN_EXE_jrg"))
                 .current_dir(d.path())
                 .env("JRG_EMBEDDING_SOCKET", d.path().join("not-started"))
-                .args(["--smart", "--intent", "review", "--semantic-query", "resolve nearby behavior"])
+                .args([
+                    "--smart",
+                    "--intent",
+                    "review",
+                    "--semantic-query",
+                    "resolve nearby behavior",
+                ])
                 .args(patterns)
                 .arg("a.rs")
                 .output()
@@ -156,7 +162,13 @@ mod unix {
             let out = Command::new(env!("CARGO_BIN_EXE_jrg"))
                 .current_dir(d.path())
                 .env("JRG_EMBEDDING_SOCKET", d.path().join("missing"))
-                .args(["--smart", "--intent", "review", "--rank-query", "target behavior"])
+                .args([
+                    "--smart",
+                    "--intent",
+                    "review",
+                    "--rank-query",
+                    "target behavior",
+                ])
                 .args(args)
                 .args(["target", "a.rs"])
                 .output()

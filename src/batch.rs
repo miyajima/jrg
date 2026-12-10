@@ -61,14 +61,20 @@ pub fn execute(
     {
         return Err(invalid("--rank-query needs at least one searchable term").into());
     }
-    if matches!(args.intent, crate::cli::Intent::Review | crate::cli::Intent::Evidence)
-        && (!args.smart
-            || !args.block_context
-            || !matches!(args.encoding, crate::cli::Encoding::Utf8)
-            || args.max_tokens < 128)
+    if matches!(
+        args.intent,
+        crate::cli::Intent::Review | crate::cli::Intent::Evidence
+    ) && (!args.smart
+        || !args.block_context
+        || !matches!(args.encoding, crate::cli::Encoding::Utf8)
+        || args.max_tokens < 128)
     {
         let intent = args.intent.to_possible_value().unwrap();
-        return Err(invalid(&format!("{} needs smart UTF-8 scopes, no explicit context, budget >=128", intent.get_name())).into());
+        return Err(invalid(&format!(
+            "{} needs smart UTF-8 scopes, no explicit context, budget >=128",
+            intent.get_name()
+        ))
+        .into());
     }
     let mut session = args
         .session
@@ -150,14 +156,17 @@ pub fn execute(
                     prepared.push(Operation::Error("batch search needs numbered content search, no nested batches or machine modes; --rank-query belongs on the outer command".into()));
                     continue;
                 }
-                if matches!(inner.intent, crate::cli::Intent::Review | crate::cli::Intent::Evidence)
-                    && (!inner.block_context
-                        || !matches!(inner.encoding, crate::cli::Encoding::Utf8)
-                        || args.max_tokens < 128)
+                if matches!(
+                    inner.intent,
+                    crate::cli::Intent::Review | crate::cli::Intent::Evidence
+                ) && (!inner.block_context
+                    || !matches!(inner.encoding, crate::cli::Encoding::Utf8)
+                    || args.max_tokens < 128)
                 {
                     let intent = inner.intent.to_possible_value().unwrap();
                     prepared.push(Operation::Error(format!(
-                        "{} needs UTF-8 scopes, no explicit context, budget >=128", intent.get_name()
+                        "{} needs UTF-8 scopes, no explicit context, budget >=128",
+                        intent.get_name()
                     )));
                     continue;
                 }
@@ -201,7 +210,10 @@ pub fn execute(
         }
     } else if !args.resume {
         let mut inner = args.clone();
-        if matches!(args.intent, crate::cli::Intent::Review | crate::cli::Intent::Evidence) {
+        if matches!(
+            args.intent,
+            crate::cli::Intent::Review | crate::cli::Intent::Evidence
+        ) {
             let (patterns, paths) = args.inputs(true);
             if paths.iter().any(|p| p == Path::new("-")) {
                 let intent = args.intent.to_possible_value().unwrap();

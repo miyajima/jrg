@@ -61,7 +61,8 @@ impl PatternSet {
     }
 
     pub(crate) fn matches(&self, line: &str) -> regex::SetMatches {
-        self.regex.matches(&normalize::normalize(line, self.options))
+        self.regex
+            .matches(&normalize::normalize(line, self.options))
     }
 }
 

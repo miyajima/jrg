@@ -509,7 +509,10 @@ fn embedding_dimensions_and_model_separate_history_keys_for_the_same_search() {
     assert_ne!(legacy, reduced);
     assert_ne!(q8, reduced);
     assert_eq!(query_key(Some("256"), q8_model, query), q8);
-    assert_ne!(query_key(Some("256"), q8_model, Some("find another route")), q8);
+    assert_ne!(
+        query_key(Some("256"), q8_model, Some("find another route")),
+        q8
+    );
     let lexical = query_key(None, None, None);
     assert_eq!(query_key(Some("256"), q8_model, None), lexical);
     assert_ne!(q8, lexical);
