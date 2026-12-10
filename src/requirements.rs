@@ -37,6 +37,33 @@ struct ItemRecords {
 }
 
 impl Requirements {
+    pub(crate) fn literal_hits<'a>(
+        &self,
+        lines: impl IntoIterator<Item = &'a str>,
+    ) -> BTreeSet<(usize, usize)> {
+        let mut hits = BTreeSet::new();
+        if !self.0.is_empty() {
+            for line in lines {
+                for (item, requirement) in self.0.iter().enumerate() {
+                    for (pattern, literal) in requirement.patterns.iter().enumerate() {
+                        if line.contains(literal) {
+                            hits.insert((item, pattern));
+                        }
+                    }
+                }
+            }
+        }
+        hits
+    }
+
+    pub(crate) fn has_all_literals(&self, hits: &BTreeSet<(usize, usize)>) -> bool {
+        hits.len() == self.0.iter().map(|item| item.patterns.len()).sum::<usize>()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub fn parse(value: Option<&Value>, budget: usize) -> io::Result<Self> {
         let invalid = |s: &str| io::Error::new(io::ErrorKind::InvalidInput, s);
         let Some(value) = value else {
@@ -57,7 +84,9 @@ impl Requirements {
                         && o.contains_key("description")
                         && o.contains_key("patterns")
                 })
-                .ok_or_else(|| invalid("requirement needs only id, description, patterns"))?;
+                .ok_or_else(|| {
+                    invalid("each requirement needs exactly id, description, and patterns; include a short description of the evidence needed")
+                })?;
             let id = object["id"]
                 .as_str()
                 .filter(|s| {
@@ -123,7 +152,7 @@ impl Requirements {
     fn skeleton(&self) -> String {
         let mut text = self.header();
         for item in &self.0 {
-            text.push_str(&format!("# item {} {} state=unresolved matches=999999 conditions=999999 conditions_incomplete=999999 omitted=999999 syntax=unavailable\n", item.id, item.description));
+            text.push_str(&format!("# item {} {} state=unresolved matches=999999 conditions=999999 conditions_incomplete=999999 omitted=999999 syntax=unavailable next=inspect-condition/check-pending\n", item.id, item.description));
         }
         text
     }
@@ -310,7 +339,14 @@ impl Requirements {
             }
         }
         for (item, group) in self.0.iter().zip(groups) {
-            statuses.push_str(&format!("# item {} {} state={} matches={} conditions={} conditions_incomplete={} omitted={} syntax={}\n", item.id, item.description, if group.matches == 0 { "unresolved" } else { "matched" }, group.matches, group.conditions, group.incomplete, group.omitted, if group.matches == 0 { "not_checked" } else if group.unavailable { "unavailable" } else { "ast" }));
+            let next = match (group.matches == 0, group.incomplete > 0, group.omitted > 0) {
+                (true, _, _) => " next=search-missing-item",
+                (false, true, true) => " next=inspect-condition/check-pending",
+                (false, true, false) => " next=inspect-condition",
+                (false, false, true) => " next=check-pending",
+                _ => "",
+            };
+            statuses.push_str(&format!("# item {} {} state={} matches={} conditions={} conditions_incomplete={} omitted={} syntax={}{next}\n", item.id, item.description, if group.matches == 0 { "unresolved" } else { "matched" }, group.matches, group.conditions, group.incomplete, group.omitted, if group.matches == 0 { "not_checked" } else if group.unavailable { "unavailable" } else { "ast" }));
         }
         output.text = statuses + &details;
         output

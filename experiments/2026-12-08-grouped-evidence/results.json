@@ -1,0 +1,1960 @@
+{
+  "cases": {
+    "cloud": {
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "files": [
+        "cloudbuild.yaml",
+        "script/main_release.py",
+        "script/tests/test_main_release_speed.py"
+      ]
+    },
+    "scope": {
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "files": [
+        "scripts/jrg-mcp.sh",
+        "src/mcp.rs",
+        "docs/CODEX_RETRIEVAL.md",
+        "tests/mcp.rs"
+      ]
+    }
+  },
+  "model": "gpt-6.2-sol",
+  "effort": "high",
+  "model_runs_per_arm_per_case": 1,
+  "criteria": {
+    "cloud": [
+      "Cloud Buildの前提と続行レーンのスキップ、applyコマンド",
+      "Runnerの事前検証、単一起動、acceptedと実行名",
+      "同一実行名の終端とログ、失敗・未到着・複数結果",
+      "短い切り替えでのlease取得と待ち直し対象",
+      "通常更新の再検証と、切り替え時の新しいresourceVersion・反映確認",
+      "起動・更新の応答不明時に再送しない",
+      "テスト名と最終ACK消失時に試行1回などのアサーション"
+    ],
+    "scope": [
+      "起動引数によるルート決定と空文字の拒否",
+      "search.pathsの配列型・件数・既定値、projectへの限定とglobsの役割",
+      "相対・絶対パス、標準入力、正規化後のルート境界と返却表記",
+      "無効なバッチ、ルート外リンク、未知引数、isError・PRIVATEなし・既読状態なしのテスト"
+    ]
+  },
+  "runs": [
+    {
+      "label": "cloud-current",
+      "case": "cloud",
+      "arm": "current",
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "sha256": "fb4f2e3a5e262c3bbd8a7085725df521364338f0fe93896234b82828c5e7c51e",
+      "returncode": 0,
+      "elapsed_s": 51.962,
+      "usage": [
+        {
+          "input_tokens": 154833,
+          "cached_input_tokens": 129280,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1893,
+          "reasoning_output_tokens": 274
+        }
+      ],
+      "answer": "1. **Cloud Build から `apply`。** `apply-main-release` は `inspect-rails-artifact` と `select-engine-artifact` の成功を待ちます。`release_scope=full` かつ `controller_recovery=0` が必須で、`continuation-a240` ならスキップします。通常の `release_path=full` では Chromium と Playwright を準備し、コミット SHA、ビルド ID、状態ディレクトリ、Rails のイメージ digest を渡して `main_release.py apply` を実行します。`cloudbuild.yaml:279-315`\n\n2. **Runner の起動と結果。** `rpc` は Job のサービスアカウント、`maxRetries=0`、単一コンテナ、期待イメージ、`--preflight-only`、`--confirm-live-call` の不在、バインディングを検証してから `run_runner_once` を呼びます。`accepted` の場合だけ、その実行名の `Completed` 条件を最大600秒、5秒間隔でポーリングします。完了後は同じ実行名の Cloud Logging を読み、成功時は指定 `kind` が1件なら返し、0件なら期限まで待ち、複数なら曖昧として停止します。`Completed=False` なら、有効な `reason_code` を持つエラー記録が1件だけある場合はそのコードを使い、それ以外は `main_release_rpc_failed_no_resend` で直ちに停止します。`script/main_release.py:238-246`、`script/main_release.py:517-544`\n\n3. **lease と Cloud Run 更新の順序。** 通常経路は Runner 経由の `begin` で `paused_verified` の応答を検証してから更新に進みます。各 `mutate` はソース確認、Runner による既存 lease の読み取り専用 `check`、Cloud Run 状態確認、`replace_once` の順です。短い cutover では `preparing_open` の lease を得てから候補を準備し、`wait_to_pause` の `begin` で停止済み lease の応答を受け取ります。待ち直すのは `main_release_not_drained` と `main_release_reservation_due` の場合だけです。その後 `promote_short` は最新の `resourceVersion` を使って Rails・Worker・Runner を並列更新し、反映を確認します。`script/main_release.py:1004-1031`、`script/main_release.py:1084-1091`、`script/main_release.py:1230-1276`、`script/main_release.py:1318-1355`\n\n4. **応答不明時の再送はありません。** Runner の起動応答が `accepted` 以外なら `main_release_rpc_ack_unknown_no_resend`、Cloud Run の Replace 呼び出しが例外なら `main_release_mutation_ack_unknown_no_resend` で停止します。回帰テスト `test_unknown_final_ack_is_not_resent_after_successful_resume` は、再開成功後に最終 Runner 応答が失われるケースで、`assertRaisesRegex(RuntimeError, 'ack_unknown_no_resend')` と `self.assertEqual(len(attempts), 1)` を検証します。さらに `self.assertFalse(cloud.paused)`、`self.assertEqual(cloud.audit, 2)`、`self.assertEqual(len([k for k, _ in cloud.events if k == 'replace']), 11)` で再開後の状態を確認します。`script/main_release.py:517-524`、`script/main_release.py:837-855`、`script/tests/test_main_release_speed.py:88-104`",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 18500,
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "main_release.py",
+                    "waitFor",
+                    "full"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "def rpc(",
+                    "def wait_to_pause(",
+                    "def promote_short(",
+                    "def mutate(",
+                    "def apply(",
+                    "lease",
+                    "logs.read",
+                    "run_job"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "review",
+                  "regex": true,
+                  "patterns": [
+                    "def test_[a-zA-Z0-9_]*(?:unknown|ambiguous|replay|resend|duplicate|indeterminate|retry|uncertain|start_failure)[a-zA-Z0-9_]*"
+                  ]
+                }
+              }
+            ]
+          },
+          "body_chars": 23446,
+          "body_bytes": 23446,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# bundle source=8 tests=2 helpers=2 omitted=126 (heuristic; not proof)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 15000,
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "main_release.py apply",
+                    "id: apply",
+                    "id: push",
+                    "id: plan"
+                  ],
+                  "context": 12
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "def runner_safe(",
+                    "def replace_once(",
+                    "def accept_ack(",
+                    "def begin(",
+                    "def prepare_gate(",
+                    "self.short_cutover =",
+                    "OPEN_WAIT_SECONDS =",
+                    "def short_promotion_payloads("
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "run_runner_once",
+                    "ack_unknown",
+                    "replace_once",
+                    "automatic_resend",
+                    "assert_called_once"
+                  ],
+                  "context": 5
+                }
+              }
+            ]
+          },
+          "body_chars": 22755,
+          "body_bytes": 22755,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=36 pending=0 partial=0 changed=0 untracked=0",
+            "# bundle source=8 tests=0 helpers=6 omitted=17 (heuristic; not proof)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 13500,
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "def replace(",
+                    "short_cutover =",
+                    "def set_cap(",
+                    "def wait(",
+                    "def binding_issues("
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "intent": "explain",
+                  "patterns": [
+                    "- id: inspect-rails-artifact",
+                    "- id: select-engine-artifact",
+                    "- id: resolve-rails",
+                    "- id: resolve-release",
+                    "- id: station-package"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "def test_",
+                    "mutation_ack_unknown"
+                  ],
+                  "context": 1
+                }
+              }
+            ]
+          },
+          "body_chars": 17811,
+          "body_bytes": 17811,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=11 pending=0 partial=0 changed=0 untracked=0",
+            "# bundle source=6 tests=0 helpers=5 omitted=22 (heuristic; not proof)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 10500,
+            "operations": [
+              {
+                "read": {
+                  "path": "cloudbuild.yaml",
+                  "start": 1,
+                  "end": 78
+                }
+              },
+              {
+                "read": {
+                  "path": "cloudbuild.yaml",
+                  "start": 246,
+                  "end": 275
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "explain",
+                  "patterns": [
+                    "def binding_issues(",
+                    "def deliver(self, component)",
+                    "def fence(self)",
+                    "def prepare_candidate("
+                  ]
+                }
+              }
+            ]
+          },
+          "body_chars": 12168,
+          "body_bytes": 12168,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 154833,
+        "cached_input": 129280,
+        "uncached_input": 25553,
+        "session_output": 1893,
+        "elapsed_s": 51.962,
+        "retrieve_calls": 4,
+        "retrieve_errors": 0,
+        "search_followup_calls": 3,
+        "read_ops": 2,
+        "intents": {
+          "review": 5,
+          "locate": 3,
+          "explain": 2
+        },
+        "first_return_chars": 23446,
+        "first_exact_lines": 107,
+        "final_exact_lines": 145,
+        "expected_exact_lines": 145,
+        "raw_return_chars_total": 76180,
+        "embedding_marker": false
+      },
+      "first_missing_lines": [
+        [
+          "cloudbuild.yaml",
+          296
+        ],
+        [
+          "cloudbuild.yaml",
+          297
+        ],
+        [
+          "cloudbuild.yaml",
+          298
+        ],
+        [
+          "cloudbuild.yaml",
+          299
+        ],
+        [
+          "cloudbuild.yaml",
+          300
+        ],
+        [
+          "cloudbuild.yaml",
+          301
+        ],
+        [
+          "cloudbuild.yaml",
+          302
+        ],
+        [
+          "cloudbuild.yaml",
+          303
+        ],
+        [
+          "cloudbuild.yaml",
+          304
+        ],
+        [
+          "cloudbuild.yaml",
+          305
+        ],
+        [
+          "cloudbuild.yaml",
+          306
+        ],
+        [
+          "cloudbuild.yaml",
+          307
+        ],
+        [
+          "cloudbuild.yaml",
+          308
+        ],
+        [
+          "cloudbuild.yaml",
+          315
+        ],
+        [
+          "script/main_release.py",
+          837
+        ],
+        [
+          "script/main_release.py",
+          838
+        ],
+        [
+          "script/main_release.py",
+          839
+        ],
+        [
+          "script/main_release.py",
+          840
+        ],
+        [
+          "script/main_release.py",
+          841
+        ],
+        [
+          "script/main_release.py",
+          842
+        ],
+        [
+          "script/main_release.py",
+          843
+        ],
+        [
+          "script/main_release.py",
+          844
+        ],
+        [
+          "script/main_release.py",
+          845
+        ],
+        [
+          "script/main_release.py",
+          846
+        ],
+        [
+          "script/main_release.py",
+          847
+        ],
+        [
+          "script/main_release.py",
+          848
+        ],
+        [
+          "script/main_release.py",
+          849
+        ],
+        [
+          "script/main_release.py",
+          850
+        ],
+        [
+          "script/main_release.py",
+          851
+        ],
+        [
+          "script/main_release.py",
+          852
+        ],
+        [
+          "script/main_release.py",
+          853
+        ],
+        [
+          "script/main_release.py",
+          854
+        ],
+        [
+          "script/main_release.py",
+          855
+        ],
+        [
+          "script/main_release.py",
+          1093
+        ],
+        [
+          "script/main_release.py",
+          1094
+        ],
+        [
+          "script/main_release.py",
+          1095
+        ],
+        [
+          "script/main_release.py",
+          1096
+        ],
+        [
+          "script/main_release.py",
+          1097
+        ]
+      ],
+      "final_missing_lines": [],
+      "answer_grade": {
+        "reviewed_citations": 10,
+        "passed": 7,
+        "errors": []
+      }
+    },
+    {
+      "label": "cloud-candidate",
+      "case": "cloud",
+      "arm": "candidate",
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "sha256": "de1517f8c042b544d71bcdbbb683f48bd8cf27bfa65af700f31f6a5837b02529",
+      "returncode": 0,
+      "elapsed_s": 51.559,
+      "usage": [
+        {
+          "input_tokens": 158045,
+          "cached_input_tokens": 115840,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1905,
+          "reasoning_output_tokens": 351
+        }
+      ],
+      "answer": "1. **Cloud Build → `apply`**  \n   `select-release-scope` → `release-contract-tests` → `continue-owned-release` の後、`apply-main-release` は `inspect-rails-artifact` と `select-engine-artifact` の両方を待ちます。`release_scope == full` かつ `controller_recovery == 0` が必須です。`release_path == continuation-a240` なら早期終了し、通常の `release_path == full` では Chromium と Playwright を準備して、コミット SHA・ビルド ID・状態ディレクトリ・Rails の digest 参照を渡して `main_release.py apply` を呼びます。 `cloudbuild.yaml:17` `cloudbuild.yaml:29` `cloudbuild.yaml:46` `cloudbuild.yaml:296`\n\n2. **Runner の起動と結果取得**  \n   `rpc` は Runner Job のサービスアカウント、`maxRetries == 0`、単一コンテナ、期待イメージ、`--preflight-only`、`--confirm-live-call` の不在、バインディングを検証してから1回起動します。応答が `accepted` の場合だけ、その `execution_name` の `Completed` を最大600秒、5秒間隔でポーリングします。終端状態では同じ実行名のログを読み、成功時は要求した `kind` が1件なら返し、0件なら待機を続け、複数なら `main_release_rpc_result_ambiguous_no_resend` で停止します。実行失敗時は、エラーログが1件で所定形式の `reason_code` があればそのコード、なければ `main_release_rpc_failed_no_resend` で即停止します。期限切れは `main_release_rpc_observation_timeout_no_resend` です。 `script/main_release.py:238` `script/main_release.py:517` `script/main_release.py:525`\n\n3. **lease と Cloud Run 更新の順序**  \n   通常更新は `begin` で `paused_verified` の ACK を検証してから更新に入ります。各 `mutate` はソース検証 → Runner による永続 lease の読み取り確認 (`check`、復旧時は `check_open`) → Cloud Run 状態の再確認 → `replace_once` の順です。短い cutover は `preparing_open` で候補を準備し、`wait_to_pause` で `begin` を要求します。`not_drained` と `reservation_due` の場合だけ15秒後に再試行します。`paused_verified` の ACK を受けてから `promote_short` に進み、最新の `resourceVersion` を使って Runner と対象サービスを並行更新し、反映を確認します。 `script/main_release.py:1004` `script/main_release.py:1016` `script/main_release.py:1027` `script/main_release.py:1084` `script/main_release.py:1230` `script/main_release.py:1262` `script/main_release.py:1325`\n\n4. **応答不明時と回帰テスト**  \n   再送しません。Runner 起動の非 `accepted` 応答は `main_release_rpc_ack_unknown_no_resend`、Cloud Run の `ReplaceJob` / `ReplaceService` の例外は `main_release_mutation_ack_unknown_no_resend` で停止します。回帰テスト `test_unknown_final_ack_is_not_resent_after_successful_resume` は、再開成功後に最終 RPC の ACK 消失を注入し、実際に `assertRaisesRegex(RuntimeError, 'ack_unknown_no_resend')`、`assertEqual(len(attempts), 1)`、`assertFalse(cloud.paused)`、`assertEqual(cloud.audit, 2)`、`assertEqual(len([k for k, _ in cloud.events if k == 'replace']), 11)` を確認しています。 `script/main_release.py:517` `script/main_release.py:837` `script/main_release.py:1093` `script/tests/test_main_release_speed.py:88` `script/tests/test_main_release_speed.py:99`",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "patterns": [
+                    "main_release.py apply",
+                    "main_release.py",
+                    "waitFor",
+                    "_RELEASE_MODE"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "patterns": [
+                    "def rpc(",
+                    "def mutate(",
+                    "def wait_to_pause(",
+                    "def promote_short(",
+                    "def apply(",
+                    "def acquire",
+                    "ambiguous",
+                    "logs not"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "patterns": [
+                    "def test_.*(?:unknown|ambiguous|uncertain|retry|resend|runner|mutat)"
+                  ],
+                  "regex": true,
+                  "intent": "evidence"
+                }
+              }
+            ],
+            "max_tokens": 19000
+          },
+          "body_chars": 29315,
+          "body_bytes": 29315,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "patterns": [
+                    "def runner_safe(",
+                    "def replace_once(",
+                    "def move(",
+                    "def deliver(",
+                    ".wait_to_pause(",
+                    ".promote_short(",
+                    ".mutate(",
+                    "def source_fence(",
+                    "def fence(",
+                    "args.command == 'apply'"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "patterns": [
+                    "def test_",
+                    "run_runner_once",
+                    "replace_once"
+                  ],
+                  "intent": "evidence"
+                }
+              }
+            ],
+            "max_tokens": 12600
+          },
+          "body_chars": 15548,
+          "body_bytes": 15548,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=41 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "patterns": [
+                    "def replace(",
+                    "def begin(",
+                    "def accept_ack(",
+                    "def short_promotion_payloads(",
+                    "def finish(",
+                    "short_cutover =",
+                    "def main(",
+                    "main_release_mutation_ack_unknown_no_resend",
+                    "def prepare_gate("
+                  ],
+                  "intent": "evidence"
+                }
+              }
+            ],
+            "max_tokens": 9500
+          },
+          "body_chars": 25302,
+          "body_bytes": 25302,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=39 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "patterns": [
+                    "OPEN_WAIT_SECONDS =",
+                    "    def wait(self,",
+                    "    def verify(self"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "read": {
+                  "path": "script/main_release.py",
+                  "start": 1355,
+                  "end": 1360
+                }
+              }
+            ],
+            "max_tokens": 3800
+          },
+          "body_chars": 4170,
+          "body_bytes": 4170,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=1 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 158045,
+        "cached_input": 115840,
+        "uncached_input": 42205,
+        "session_output": 1905,
+        "elapsed_s": 51.559,
+        "retrieve_calls": 4,
+        "retrieve_errors": 0,
+        "search_followup_calls": 3,
+        "read_ops": 1,
+        "intents": {
+          "evidence": 7
+        },
+        "first_return_chars": 29315,
+        "first_exact_lines": 110,
+        "final_exact_lines": 145,
+        "expected_exact_lines": 145,
+        "raw_return_chars_total": 74335,
+        "embedding_marker": false
+      },
+      "first_missing_lines": [
+        [
+          "script/main_release.py",
+          837
+        ],
+        [
+          "script/main_release.py",
+          838
+        ],
+        [
+          "script/main_release.py",
+          839
+        ],
+        [
+          "script/main_release.py",
+          840
+        ],
+        [
+          "script/main_release.py",
+          841
+        ],
+        [
+          "script/main_release.py",
+          842
+        ],
+        [
+          "script/main_release.py",
+          843
+        ],
+        [
+          "script/main_release.py",
+          844
+        ],
+        [
+          "script/main_release.py",
+          845
+        ],
+        [
+          "script/main_release.py",
+          846
+        ],
+        [
+          "script/main_release.py",
+          847
+        ],
+        [
+          "script/main_release.py",
+          848
+        ],
+        [
+          "script/main_release.py",
+          849
+        ],
+        [
+          "script/main_release.py",
+          850
+        ],
+        [
+          "script/main_release.py",
+          851
+        ],
+        [
+          "script/main_release.py",
+          852
+        ],
+        [
+          "script/main_release.py",
+          853
+        ],
+        [
+          "script/main_release.py",
+          854
+        ],
+        [
+          "script/main_release.py",
+          855
+        ],
+        [
+          "script/main_release.py",
+          1004
+        ],
+        [
+          "script/main_release.py",
+          1005
+        ],
+        [
+          "script/main_release.py",
+          1006
+        ],
+        [
+          "script/main_release.py",
+          1007
+        ],
+        [
+          "script/main_release.py",
+          1008
+        ],
+        [
+          "script/main_release.py",
+          1009
+        ],
+        [
+          "script/main_release.py",
+          1010
+        ],
+        [
+          "script/main_release.py",
+          1011
+        ],
+        [
+          "script/main_release.py",
+          1012
+        ],
+        [
+          "script/main_release.py",
+          1013
+        ],
+        [
+          "script/main_release.py",
+          1014
+        ],
+        [
+          "script/main_release.py",
+          1093
+        ],
+        [
+          "script/main_release.py",
+          1094
+        ],
+        [
+          "script/main_release.py",
+          1095
+        ],
+        [
+          "script/main_release.py",
+          1096
+        ],
+        [
+          "script/main_release.py",
+          1097
+        ]
+      ],
+      "final_missing_lines": [],
+      "answer_grade": {
+        "reviewed_citations": 19,
+        "passed": 7,
+        "errors": []
+      }
+    },
+    {
+      "label": "scope-candidate",
+      "case": "scope",
+      "arm": "candidate",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "sha256": "de1517f8c042b544d71bcdbbb683f48bd8cf27bfa65af700f31f6a5837b02529",
+      "returncode": 0,
+      "elapsed_s": 51.454,
+      "usage": [
+        {
+          "input_tokens": 119513,
+          "cached_input_tokens": 93824,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1962,
+          "reasoning_output_tokens": 474
+        }
+      ],
+      "answer": "はい。jrg を `~/projects` をルートとして起動すれば、`search.paths` に `[\"my-project\"]` を指定して、検索を `~/projects/my-project` に限定できます。[docs/CODEX_RETRIEVAL.md:29](docs/CODEX_RETRIEVAL.md:29)\n\n1. **起動時のルート**  \n   引数を省略すると `pwd -P` の結果（起動時の物理作業ディレクトリ）、明示すると第1引数 `$1` を `--root` に渡します。空文字を明示すると終了コード `2` で終了します。[scripts/jrg-mcp.sh:5](scripts/jrg-mcp.sh:5) · [scripts/jrg-mcp.sh:70](scripts/jrg-mcp.sh:70)\n\n2. **検索範囲とファイル名フィルター**  \n   `search.paths` は既存のファイルまたはディレクトリを指定する文字列の配列で、1〜64件です。省略すると `.`、つまり設定ルート全体が対象です。ファイル名で絞るには、例えば `paths: [\"my-project\"]` に `globs: [\"*.rs\"]` を併用します。`globs` はファイル名のフィルターで、内容検索の `patterns` は引き続き必須です。[src/mcp.rs:125](src/mcp.rs:125) · [src/mcp.rs:269](src/mcp.rs:269) · [src/mcp.rs:307](src/mcp.rs:307)\n\n3. **パスの解決と検証**  \n   相対パスは設定ルート基準で解決し、絶対パスはその絶対位置を使います。`-` は標準入力を表すため拒否します。シンボリックリンクをたどって正規化した結果がルート外なら拒否し、存在しないパスもエラーになります。検証後は、相対パスなら入力時の表記、絶対パスなら正規化済みの表記を保持します。[src/mcp.rs:53](src/mcp.rs:53) · [src/mcp.rs:92](src/mcp.rs:92) · [src/mcp.rs:109](src/mcp.rs:109)\n\n4. **不正な要求のテスト**  \n   `invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change` は、正常な読み取りの後にルート外の絶対パスを含むバッチ、ルート外を指すリンクの読み取り、未知の検索引数を送ります。全要求がエラーになり、応答に `PRIVATE` が現れず、既読状態の `state.json` が作られないことを確認します。実装も、要求全体の計画が通った場合だけバッチを実行します。[tests/mcp.rs:312](tests/mcp.rs:312) · [tests/mcp.rs:330](tests/mcp.rs:330) · [src/mcp.rs:524](src/mcp.rs:524)\n\n   ```rust\n   for result in &out[1..] {\n       assert_eq!(result[\"result\"][\"isError\"], true, \"{result}\");\n       assert!(!result.to_string().contains(\"PRIVATE\"));\n   }\n   assert!(!d.path().join(\"state.json\").exists());\n   ```",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "patterns": [
+                    "--root"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "設定ルート",
+                    "相対パス",
+                    "search.paths",
+                    "~/projects",
+                    "globs"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "canonicalize",
+                    "starts_with",
+                    "\"-\"",
+                    "pub struct Search",
+                    "globs"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "symlink",
+                    "seen",
+                    "outside",
+                    "invalid"
+                  ],
+                  "intent": "evidence"
+                }
+              }
+            ],
+            "max_tokens": 19500
+          },
+          "body_chars": 30228,
+          "body_bytes": 32202,
+          "footer": [
+            "# evidence_scope src/mcp.rs:146-327 (scope_limited; read only missing lines)",
+            "# evidence_scope src/mcp.rs:328-451 (scope_limited; read only missing lines)",
+            "# evidence_scope tests/mcp.rs:1125-1488 (scope_limited; read only missing lines)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# scope_limited=3 (local scopes; not full functions)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "patterns": [
+                    "root=",
+                    "$#",
+                    "pwd",
+                    "${1"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "jrg-mcp.sh",
+                    "projects",
+                    "グローバル",
+                    "設定root"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "self.plan(",
+                    "batch::",
+                    "fn retrieve",
+                    "fn call("
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "does_not_fall_back",
+                    "missing_search",
+                    "search_paths",
+                    "restrict",
+                    "stdin is not a source path"
+                  ],
+                  "intent": "evidence"
+                }
+              }
+            ],
+            "max_tokens": 9000
+          },
+          "body_chars": 4562,
+          "body_bytes": 5682,
+          "footer": [
+            "# evidence_scope src/mcp.rs:475-578 (scope_limited; read only missing lines)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=5 pending=0 partial=0 changed=0 untracked=0",
+            "# scope_limited=1 (local scopes; not full functions)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "self.path(&read",
+                    "Ok((args",
+                    "configured MCP root:"
+                  ],
+                  "intent": "locate",
+                  "context": 4
+                }
+              }
+            ],
+            "max_tokens": 1500
+          },
+          "body_chars": 1038,
+          "body_bytes": 1038,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=10 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 119513,
+        "cached_input": 93824,
+        "uncached_input": 25689,
+        "session_output": 1962,
+        "elapsed_s": 51.454,
+        "retrieve_calls": 3,
+        "retrieve_errors": 0,
+        "search_followup_calls": 2,
+        "read_ops": 0,
+        "intents": {
+          "evidence": 8,
+          "locate": 1
+        },
+        "first_return_chars": 30228,
+        "first_exact_lines": 87,
+        "final_exact_lines": 96,
+        "expected_exact_lines": 96,
+        "raw_return_chars_total": 35828,
+        "embedding_marker": false
+      },
+      "first_missing_lines": [
+        [
+          "scripts/jrg-mcp.sh",
+          5
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          6
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          7
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          8
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          9
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          10
+        ],
+        [
+          "src/mcp.rs",
+          242
+        ],
+        [
+          "src/mcp.rs",
+          243
+        ],
+        [
+          "src/mcp.rs",
+          244
+        ]
+      ],
+      "final_missing_lines": [],
+      "answer_grade": {
+        "reviewed_citations": 24,
+        "passed": 4,
+        "errors": []
+      }
+    },
+    {
+      "label": "scope-current",
+      "case": "scope",
+      "arm": "current",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "sha256": "fb4f2e3a5e262c3bbd8a7085725df521364338f0fe93896234b82828c5e7c51e",
+      "returncode": 0,
+      "elapsed_s": 47.309,
+      "usage": [
+        {
+          "input_tokens": 158683,
+          "cached_input_tokens": 136448,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1360,
+          "reasoning_output_tokens": 81
+        }
+      ],
+      "answer": "はい。グローバルMCPの設定ルートが `~/projects` なら、各検索の `search.paths` に `[\"my-project\"]` を渡すことで、既存の `~/projects/my-project` に検索を限定できます。`docs/CODEX_RETRIEVAL.md:29`、`src/mcp.rs:270`\n\n1. **起動時の `--root`**  \n   引数を省略すると、`pwd -P` が返す起動時の物理カレントディレクトリを渡します。明示すると、第1引数をそのまま渡します。空文字列は終了コード `2` で拒否します。`scripts/jrg-mcp.sh:5`、`scripts/jrg-mcp.sh:70`\n\n2. **`search.paths` と `globs`**  \n   `search.paths` は既存のファイルまたはディレクトリを指定する文字列配列で、1〜64件です。省略時は `[\".\"]`、つまり設定ルート全体が検索対象です。`paths: [\"my-project\"]` でプロジェクトを選び、ファイル名で絞る場合は `globs: [\"*.rs\"]` などを併用します。本文の検索語は `patterns` に指定します。`src/mcp.rs:125`、`src/mcp.rs:269`、`src/mcp.rs:307`、`docs/CODEX_RETRIEVAL.md:29`\n\n3. **パスの解決と検証**  \n   相対パスは正規化済みの設定ルートを基準に解決し、絶対パスはその場所を解決します。`-` は標準入力の指定として拒否します。実体を正規化した結果がルート外なら、シンボリックリンク経由も含めて拒否します。対象は通常ファイルかディレクトリに限り、検証後は相対パスなら入力表記、絶対パスなら正規化後の絶対表記を保持します。`src/mcp.rs:53`、`src/mcp.rs:92`\n\n4. **不正な要求の回帰テスト**  \n   `invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change` は、正常な読み取りの後にルート外の絶対パスを含むバッチ、外向きリンクの読み取り、未知の検索引数を送ります。実装では計画の検証に成功した場合だけバッチを実行します。テストの実アサーションは次の3つです。`src/mcp.rs:527`、`src/mcp.rs:546`、`tests/mcp.rs:312`、`tests/mcp.rs:330`\n\n   ```rust\n   for result in &out[1..] {\n       assert_eq!(result[\"result\"][\"isError\"], true, \"{result}\");\n       assert!(!result.to_string().contains(\"PRIVATE\"));\n   }\n   assert!(!d.path().join(\"state.json\").exists());\n   ```",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "--root",
+                    "${1",
+                    "pwd"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "設定ルート",
+                    "相対パス",
+                    "search.paths",
+                    "~/projects",
+                    "globs"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "\"paths\"",
+                    "\"globs\"",
+                    "canonicalize",
+                    "starts_with",
+                    "search.paths",
+                    "is_absolute"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "outside_root",
+                    "symlink",
+                    "history",
+                    "seen",
+                    "invalid",
+                    "search.paths"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 17500
+          },
+          "body_chars": 42678,
+          "body_bytes": 46866,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# bundle source=6 tests=6 helpers=3 omitted=38 (heuristic; not proof)",
+            "# scope_limited=3 (local scopes; not full functions)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 8,
+                  "patterns": [
+                    "self.plan(input)",
+                    "self.plan(",
+                    ".flush()",
+                    "run_batch",
+                    "commit"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 5000
+          },
+          "body_chars": 2729,
+          "body_bytes": 2729,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=2 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 536,
+                  "end": 568
+                }
+              }
+            ]
+          },
+          "body_chars": 1532,
+          "body_bytes": 1532,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 158683,
+        "cached_input": 136448,
+        "uncached_input": 22235,
+        "session_output": 1360,
+        "elapsed_s": 47.309,
+        "retrieve_calls": 3,
+        "retrieve_errors": 0,
+        "search_followup_calls": 1,
+        "read_ops": 1,
+        "intents": {
+          "review": 4,
+          "locate": 1
+        },
+        "first_return_chars": 42678,
+        "first_exact_lines": 96,
+        "final_exact_lines": 96,
+        "expected_exact_lines": 96,
+        "raw_return_chars_total": 46939,
+        "embedding_marker": false
+      },
+      "first_missing_lines": [],
+      "final_missing_lines": [],
+      "answer_grade": {
+        "reviewed_citations": 14,
+        "passed": 4,
+        "errors": []
+      }
+    }
+  ],
+  "aggregate": {
+    "current": {
+      "session_input": 313516,
+      "cached_input": 265728,
+      "uncached_input": 47788,
+      "elapsed_s": 99.271,
+      "search_followup_calls": 4,
+      "read_ops": 3
+    },
+    "candidate": {
+      "session_input": 277558,
+      "cached_input": 209664,
+      "uncached_input": 67894,
+      "elapsed_s": 103.013,
+      "search_followup_calls": 5,
+      "read_ops": 1
+    }
+  },
+  "fixed_cloud_requests": {
+    "locate": {
+      "chars": 972,
+      "target_non_blank_lines": 145,
+      "matching_lines": 10,
+      "missing": [
+        [
+          "cloudbuild.yaml",
+          297
+        ],
+        [
+          "cloudbuild.yaml",
+          298
+        ],
+        [
+          "cloudbuild.yaml",
+          299
+        ],
+        [
+          "cloudbuild.yaml",
+          300
+        ],
+        [
+          "cloudbuild.yaml",
+          301
+        ],
+        [
+          "cloudbuild.yaml",
+          302
+        ],
+        [
+          "cloudbuild.yaml",
+          303
+        ],
+        [
+          "cloudbuild.yaml",
+          304
+        ],
+        [
+          "cloudbuild.yaml",
+          305
+        ],
+        [
+          "cloudbuild.yaml",
+          306
+        ],
+        [
+          "cloudbuild.yaml",
+          307
+        ],
+        [
+          "cloudbuild.yaml",
+          308
+        ],
+        [
+          "script/main_release.py",
+          518
+        ],
+        [
+          "script/main_release.py",
+          519
+        ],
+        [
+          "script/main_release.py",
+          520
+        ],
+        [
+          "script/main_release.py",
+          521
+        ],
+        [
+          "script/main_release.py",
+          522
+        ],
+        [
+          "script/main_release.py",
+          523
+        ],
+        [
+          "script/main_release.py",
+          524
+        ],
+        [
+          "script/main_release.py",
+          525
+        ],
+        [
+          "script/main_release.py",
+          526
+        ],
+        [
+          "script/main_release.py",
+          527
+        ],
+        [
+          "script/main_release.py",
+          528
+        ],
+        [
+          "script/main_release.py",
+          529
+        ],
+        [
+          "script/main_release.py",
+          530
+        ],
+        [
+          "script/main_release.py",
+          531
+        ],
+        [
+          "script/main_release.py",
+          532
+        ],
+        [
+          "script/main_release.py",
+          533
+        ],
+        [
+          "script/main_release.py",
+          534
+        ],
+        [
+          "script/main_release.py",
+          535
+        ],
+        [
+          "script/main_release.py",
+          536
+        ],
+        [
+          "script/main_release.py",
+          537
+        ],
+        [
+          "script/main_release.py",
+          538
+        ],
+        [
+          "script/main_release.py",
+          539
+        ],
+        [
+          "script/main_release.py",
+          540
+        ],
+        [
+          "script/main_release.py",
+          541
+        ],
+        [
+          "script/main_release.py",
+          542
+        ],
+        [
+          "script/main_release.py",
+          543
+        ],
+        [
+          "script/main_release.py",
+          544
+        ],
+        [
+          "script/main_release.py",
+          838
+        ],
+        [
+          "script/main_release.py",
+          839
+        ],
+        [
+          "script/main_release.py",
+          840
+        ],
+        [
+          "script/main_release.py",
+          841
+        ],
+        [
+          "script/main_release.py",
+          842
+        ],
+        [
+          "script/main_release.py",
+          843
+        ],
+        [
+          "script/main_release.py",
+          844
+        ],
+        [
+          "script/main_release.py",
+          845
+        ],
+        [
+          "script/main_release.py",
+          846
+        ],
+        [
+          "script/main_release.py",
+          847
+        ],
+        [
+          "script/main_release.py",
+          848
+        ],
+        [
+          "script/main_release.py",
+          849
+        ],
+        [
+          "script/main_release.py",
+          850
+        ],
+        [
+          "script/main_release.py",
+          851
+        ],
+        [
+          "script/main_release.py",
+          852
+        ],
+        [
+          "script/main_release.py",
+          853
+        ],
+        [
+          "script/main_release.py",
+          854
+        ],
+        [
+          "script/main_release.py",
+          855
+        ],
+        [
+          "script/main_release.py",
+          1005
+        ],
+        [
+          "script/main_release.py",
+          1006
+        ],
+        [
+          "script/main_release.py",
+          1007
+        ],
+        [
+          "script/main_release.py",
+          1008
+        ],
+        [
+          "script/main_release.py",
+          1009
+        ],
+        [
+          "script/main_release.py",
+          1010
+        ],
+        [
+          "script/main_release.py",
+          1011
+        ],
+        [
+          "script/main_release.py",
+          1012
+        ],
+        [
+          "script/main_release.py",
+          1013
+        ],
+        [
+          "script/main_release.py",
+          1014
+        ],
+        [
+          "script/main_release.py",
+          1085
+        ],
+        [
+          "script/main_release.py",
+          1086
+        ],
+        [
+          "script/main_release.py",
+          1087
+        ],
+        [
+          "script/main_release.py",
+          1088
+        ],
+        [
+          "script/main_release.py",
+          1089
+        ],
+        [
+          "script/main_release.py",
+          1090
+        ],
+        [
+          "script/main_release.py",
+          1091
+        ],
+        [
+          "script/main_release.py",
+          1094
+        ],
+        [
+          "script/main_release.py",
+          1095
+        ],
+        [
+          "script/main_release.py",
+          1096
+        ],
+        [
+          "script/main_release.py",
+          1097
+        ],
+        [
+          "script/main_release.py",
+          1263
+        ],
+        [
+          "script/main_release.py",
+          1264
+        ],
+        [
+          "script/main_release.py",
+          1265
+        ],
+        [
+          "script/main_release.py",
+          1266
+        ],
+        [
+          "script/main_release.py",
+          1267
+        ],
+        [
+          "script/main_release.py",
+          1268
+        ],
+        [
+          "script/main_release.py",
+          1269
+        ],
+        [
+          "script/main_release.py",
+          1270
+        ],
+        [
+          "script/main_release.py",
+          1271
+        ],
+        [
+          "script/main_release.py",
+          1272
+        ],
+        [
+          "script/main_release.py",
+          1273
+        ],
+        [
+          "script/main_release.py",
+          1274
+        ],
+        [
+          "script/main_release.py",
+          1275
+        ],
+        [
+          "script/main_release.py",
+          1276
+        ],
+        [
+          "script/main_release.py",
+          1326
+        ],
+        [
+          "script/main_release.py",
+          1327
+        ],
+        [
+          "script/main_release.py",
+          1328
+        ],
+        [
+          "script/main_release.py",
+          1329
+        ],
+        [
+          "script/main_release.py",
+          1330
+        ],
+        [
+          "script/main_release.py",
+          1331
+        ],
+        [
+          "script/main_release.py",
+          1332
+        ],
+        [
+          "script/main_release.py",
+          1333
+        ],
+        [
+          "script/main_release.py",
+          1334
+        ],
+        [
+          "script/main_release.py",
+          1335
+        ],
+        [
+          "script/main_release.py",
+          1336
+        ],
+        [
+          "script/main_release.py",
+          1337
+        ],
+        [
+          "script/main_release.py",
+          1338
+        ],
+        [
+          "script/main_release.py",
+          1339
+        ],
+        [
+          "script/main_release.py",
+          1340
+        ],
+        [
+          "script/main_release.py",
+          1341
+        ],
+        [
+          "script/main_release.py",
+          1342
+        ],
+        [
+          "script/main_release.py",
+          1343
+        ],
+        [
+          "script/main_release.py",
+          1344
+        ],
+        [
+          "script/main_release.py",
+          1345
+        ],
+        [
+          "script/main_release.py",
+          1346
+        ],
+        [
+          "script/main_release.py",
+          1347
+        ],
+        [
+          "script/main_release.py",
+          1348
+        ],
+        [
+          "script/main_release.py",
+          1349
+        ],
+        [
+          "script/main_release.py",
+          1350
+        ],
+        [
+          "script/main_release.py",
+          1351
+        ],
+        [
+          "script/main_release.py",
+          1352
+        ],
+        [
+          "script/main_release.py",
+          1353
+        ],
+        [
+          "script/main_release.py",
+          1354
+        ],
+        [
+          "script/main_release.py",
+          1355
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          89
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          90
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          91
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          92
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          93
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          94
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          95
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          96
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          97
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          98
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          99
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          100
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          101
+        ]
+      ],
+      "is_error": false,
+      "footer": [
+        "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+      ]
+    },
+    "review": {
+      "chars": 12784,
+      "target_non_blank_lines": 145,
+      "matching_lines": 137,
+      "missing": [
+        [
+          "cloudbuild.yaml",
+          301
+        ],
+        [
+          "cloudbuild.yaml",
+          302
+        ],
+        [
+          "cloudbuild.yaml",
+          303
+        ],
+        [
+          "cloudbuild.yaml",
+          304
+        ],
+        [
+          "cloudbuild.yaml",
+          305
+        ],
+        [
+          "cloudbuild.yaml",
+          306
+        ],
+        [
+          "cloudbuild.yaml",
+          307
+        ],
+        [
+          "cloudbuild.yaml",
+          308
+        ]
+      ],
+      "is_error": false,
+      "footer": [
+        "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+      ]
+    },
+    "evidence": {
+      "chars": 10809,
+      "target_non_blank_lines": 145,
+      "matching_lines": 145,
+      "missing": [],
+      "is_error": false,
+      "footer": [
+        "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+      ]
+    }
+  },
+  "prompts": {
+    "cloud": "ConsentSideの固定ソースを読み取り、通常の full リリースで Cloud Run Runner を使う確認処理について、次を原文の相対パス:行番号付きで短く説明してください。\n\n1. Cloud Build から `main_release.py apply` に進む条件と依存ステップ。\n2. `rpc` が Runner を起動して結果を受け取る条件。何をポーリングし、失敗、ログ未到着、結果の曖昧さをどう扱うか。\n3. lease の取得と Cloud Run 更新の前後関係。短い cutover の `wait_to_pause` と `promote_short`、通常更新の `mutate` の根拠を示してください。\n4. Runner 起動や更新の応答が不明な場合に再送するか。根拠となる回帰テストを1件、その実アサーションとともに示してください。\n\n調査対象は `cloudbuild.yaml`、`script/main_release.py`、`script/tests/test_main_release_speed.py` の3ファイルです。\n",
+    "scope": "日本語の検索語「設定ルート」「相対パス」と識別子 `search.paths` を手がかりに、グローバルMCP設定で jrg を `~/projects` から起動した場合に、個別プロジェクトへ検索を限定できるか確認してください。次の項目を根拠の相対パス:行番号付きで短く説明してください。\n\n1. `jrg-mcp.sh` はroot引数の省略時と明示時にどこを `--root` に渡すか。\n2. `search.paths` の型と個数、省略した場合の範囲、個別プロジェクトを指定する方法。ファイル名だけを探す場合の `globs` との違い。\n3. 相対・絶対パスの解決、`-` とシンボリックリンクによるroot外への脱出の扱い、検証後に保持されるパス表記。\n4. 不正な要求で読み取りや既読状態の更新が進まないことを検証するテスト。テストの実アサーションを示してください。\n\n調査対象は `scripts/jrg-mcp.sh`、`src/mcp.rs`、`docs/CODEX_RETRIEVAL.md`、`tests/mcp.rs` の4ファイルです。\n"
+  },
+  "common_prompt": "検索と読取には jrg MCP の retrieve だけを使い、最初の取得で独立した根拠をまとめられる場合は同じリクエストに含めてください。必要なら追補し、説明だけでなく通常の最終回答まで完了してください。コマンド実行、ファイル変更、ネット検索、サブエージェントと対象ファイル外の参照は不要です。",
+  "decision": {
+    "min_input_reduction_percent": 15,
+    "require_no_elapsed_or_quality_regression": true,
+    "passed": false
+  }
+}

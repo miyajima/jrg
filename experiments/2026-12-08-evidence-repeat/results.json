@@ -1,0 +1,5612 @@
+{
+  "runs": [
+    {
+      "label": "cloud-current-1",
+      "block": 1,
+      "case": "cloud",
+      "arm": "current",
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "sha256": "de1517f8c042b544d71bcdbbb683f48bd8cf27bfa65af700f31f6a5837b02529",
+      "returncode": 0,
+      "elapsed_s": 63.163,
+      "usage": [
+        {
+          "input_tokens": 158083,
+          "cached_input_tokens": 127232,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 2277,
+          "reasoning_output_tokens": 379
+        }
+      ],
+      "answer": "1. **Cloud Build から `apply` へ。** `apply-main-release` の直接依存は `inspect-rails-artifact` と `select-engine-artifact`。`release_scope=full` かつ `controller_recovery=0` が必須で、`continuation-a240` ならそこで終了します。通常の `release_path=full` では Chromium と Playwright を用意し、コミット SHA・ビルド ID・状態ディレクトリ・Rails の digest 参照を渡して `main_release.py apply` を実行します。[cloudbuild.yaml:296](cloudbuild.yaml:296) [cloudbuild.yaml:304](cloudbuild.yaml:304)\n\n2. **Runner の起動と結果。** `rpc` は Job のサービスアカウント、`maxRetries=0`、単一コンテナ、指定イメージ、`--preflight-only`、`--confirm-live-call` の不在、バインディングを確認して一度だけ起動します。`accepted` を受けた実行名だけを最大600秒、5秒間隔でポーリングし、`Completed` が `True` または `False` になったら、その実行の Cloud Logging を読みます。成功時は指定 `kind` が1件なら返し、0件ならログ到着を待ち、複数なら曖昧として停止します。失敗時は条件を満たすエラーログが1件ならその理由コード、それ以外は汎用の失敗コードで直ちに停止します。観測期限切れもエラーです。[script/main_release.py:238](script/main_release.py:238) [script/main_release.py:517](script/main_release.py:517)\n\n3. **lease と Cloud Run 更新の順序。** 通常更新は `begin` で `paused_verified` の lease ACK を検証してから最初の更新に進みます。各 `mutate` はソースを照合し、Runner の読み取り専用 `check` で lease を再確認し、Cloud Run の現況を照合してから `replace_once` を呼びます。短い cutover は `preparing_open` の lease で候補を先に準備します。`wait_to_pause` は昇格用 payload を組んでから `begin` を要求し、`main_release_not_drained` と `main_release_reservation_due` の場合だけ待って再試行します。ACK 検証後、`promote_short` は最新の `resourceVersion` を使い、受付を停止したまま各リソースを並列に一度ずつ更新して反映を確認します。[script/main_release.py:1004](script/main_release.py:1004) [script/main_release.py:1027](script/main_release.py:1027) [script/main_release.py:1084](script/main_release.py:1084) [script/main_release.py:1230](script/main_release.py:1230) [script/main_release.py:1262](script/main_release.py:1262) [script/main_release.py:1325](script/main_release.py:1325)\n\n4. **応答不明時は再送しません。** Runner 起動の `accepted` が確認できなければ `main_release_rpc_ack_unknown_no_resend`、Cloud Run の `ReplaceJob`／`ReplaceService` 呼び出しが例外なら `main_release_mutation_ack_unknown_no_resend` で停止します。回帰テスト `test_unknown_final_ack_is_not_resent_after_successful_resume` は、再開成功後の ACK 消失を模擬し、`assertRaisesRegex(RuntimeError, 'ack_unknown_no_resend')`、`assertEqual(len(attempts), 1)`、`assertFalse(cloud.paused)`、`assertEqual(cloud.audit, 2)`、`assertEqual(len([k for k, _ in cloud.events if k == 'replace']), 11)` を確認しています。[script/main_release.py:519](script/main_release.py:519) [script/main_release.py:849](script/main_release.py:849) [script/tests/test_main_release_speed.py:88](script/tests/test_main_release_speed.py:88)",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "patterns": [
+                    "main_release.py",
+                    "waitFor",
+                    "_RELEASE_MODE"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "patterns": [
+                    "def rpc(",
+                    "wait_to_pause",
+                    "promote_short",
+                    "\"mutate\"",
+                    "ambiguous"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "patterns": [
+                    "^def test_.*(ambig|retry|resend|runner|unknown|timeout)|^    def test_.*(ambig|retry|resend|runner|unknown|timeout)"
+                  ],
+                  "regex": true,
+                  "intent": "evidence"
+                }
+              }
+            ],
+            "max_tokens": 14500
+          },
+          "body_chars": 30561,
+          "body_bytes": 30561,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "patterns": [
+                    "def runner_safe(",
+                    "def move(",
+                    "def mutate(",
+                    "def replace_once(",
+                    "def deliver(",
+                    "def apply(",
+                    "def prepare_gate(",
+                    "def fence(",
+                    "def source_fence("
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "patterns": [
+                    "rpc(",
+                    "short_cutover",
+                    "ack_unknown_no_resend"
+                  ],
+                  "intent": "locate",
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "patterns": [
+                    "assert_called_once",
+                    "no_resend",
+                    "replace_once",
+                    "def test_"
+                  ],
+                  "intent": "evidence"
+                }
+              }
+            ],
+            "max_tokens": 11500
+          },
+          "body_chars": 17849,
+          "body_bytes": 17849,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=53 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "script/main_release.py",
+                  "start": 837,
+                  "end": 855
+                }
+              },
+              {
+                "read": {
+                  "path": "script/main_release.py",
+                  "start": 996,
+                  "end": 1032
+                }
+              },
+              {
+                "read": {
+                  "path": "script/main_release.py",
+                  "start": 1063,
+                  "end": 1083
+                }
+              },
+              {
+                "read": {
+                  "path": "script/main_release.py",
+                  "start": 1277,
+                  "end": 1324
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "patterns": [
+                    "command == 'apply'",
+                    "args.command",
+                    "sdk.",
+                    "OPEN_WAIT_SECONDS"
+                  ],
+                  "intent": "locate",
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "patterns": [
+                    "ack_unknown",
+                    "mutat",
+                    "resend",
+                    "rpc"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              }
+            ],
+            "max_tokens": 8500
+          },
+          "body_chars": 7441,
+          "body_bytes": 7441,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=50 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "patterns": [
+                    "--rails-image",
+                    "deliver(Runtime",
+                    "def verify(",
+                    "main_release_ack_changed"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "read": {
+                  "path": "script/main_release.py",
+                  "start": 1355,
+                  "end": 1378
+                }
+              },
+              {
+                "read": {
+                  "path": "script/main_release.py",
+                  "start": 1195,
+                  "end": 1219
+                }
+              }
+            ],
+            "max_tokens": 6500
+          },
+          "body_chars": 7602,
+          "body_bytes": 7602,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=16 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 158083,
+        "cached_input": 127232,
+        "uncached_input": 30851,
+        "session_output": 2277,
+        "elapsed_s": 63.163,
+        "retrieve_calls": 4,
+        "retrieve_errors": 0,
+        "search_followup_calls": 3,
+        "read_ops": 6,
+        "intents": {
+          "evidence": 6,
+          "locate": 3
+        },
+        "first_return_chars": 30561,
+        "first_exact_lines": 102,
+        "final_exact_lines": 145,
+        "expected_exact_lines": 145,
+        "raw_return_chars_total": 63453,
+        "embedding_marker": false,
+        "cache_hit_share": 0.804843025499263,
+        "tool_body_tokens": 15998,
+        "first_tool_body_tokens": 8007,
+        "tool_argument_tokens": 525,
+        "returned_source_lines": 927,
+        "distinct_source_lines": 927,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 13326
+      },
+      "first_missing_lines": [
+        [
+          "script/main_release.py",
+          837
+        ],
+        [
+          "script/main_release.py",
+          838
+        ],
+        [
+          "script/main_release.py",
+          839
+        ],
+        [
+          "script/main_release.py",
+          840
+        ],
+        [
+          "script/main_release.py",
+          841
+        ],
+        [
+          "script/main_release.py",
+          842
+        ],
+        [
+          "script/main_release.py",
+          843
+        ],
+        [
+          "script/main_release.py",
+          844
+        ],
+        [
+          "script/main_release.py",
+          845
+        ],
+        [
+          "script/main_release.py",
+          846
+        ],
+        [
+          "script/main_release.py",
+          847
+        ],
+        [
+          "script/main_release.py",
+          848
+        ],
+        [
+          "script/main_release.py",
+          849
+        ],
+        [
+          "script/main_release.py",
+          850
+        ],
+        [
+          "script/main_release.py",
+          851
+        ],
+        [
+          "script/main_release.py",
+          852
+        ],
+        [
+          "script/main_release.py",
+          853
+        ],
+        [
+          "script/main_release.py",
+          854
+        ],
+        [
+          "script/main_release.py",
+          855
+        ],
+        [
+          "script/main_release.py",
+          1004
+        ],
+        [
+          "script/main_release.py",
+          1005
+        ],
+        [
+          "script/main_release.py",
+          1006
+        ],
+        [
+          "script/main_release.py",
+          1007
+        ],
+        [
+          "script/main_release.py",
+          1008
+        ],
+        [
+          "script/main_release.py",
+          1009
+        ],
+        [
+          "script/main_release.py",
+          1010
+        ],
+        [
+          "script/main_release.py",
+          1011
+        ],
+        [
+          "script/main_release.py",
+          1012
+        ],
+        [
+          "script/main_release.py",
+          1013
+        ],
+        [
+          "script/main_release.py",
+          1014
+        ],
+        [
+          "script/main_release.py",
+          1084
+        ],
+        [
+          "script/main_release.py",
+          1085
+        ],
+        [
+          "script/main_release.py",
+          1086
+        ],
+        [
+          "script/main_release.py",
+          1087
+        ],
+        [
+          "script/main_release.py",
+          1088
+        ],
+        [
+          "script/main_release.py",
+          1089
+        ],
+        [
+          "script/main_release.py",
+          1090
+        ],
+        [
+          "script/main_release.py",
+          1091
+        ],
+        [
+          "script/main_release.py",
+          1093
+        ],
+        [
+          "script/main_release.py",
+          1094
+        ],
+        [
+          "script/main_release.py",
+          1095
+        ],
+        [
+          "script/main_release.py",
+          1096
+        ],
+        [
+          "script/main_release.py",
+          1097
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        8007,
+        4344,
+        1817,
+        1830
+      ],
+      "body_sha256_per_call": [
+        "875790fe339ad1d7c7f0f450165afe8defe28466c6d445d03119d09f1024d259",
+        "103de36e3fd3e472ee81f94afdf6d6b3a255a3f67d2c9e946a04811601406976",
+        "0c7dab6813a72f2fbff5ba8262d43e7997a5c264a8eae3f2ba237e01ca4d5533",
+        "eaf05d9eb73c245c99e25032655c4e84986e257a91d0b82d5d100345c45e4829"
+      ],
+      "quality": {
+        "passed": 7,
+        "notes": [],
+        "citations_checked": 26
+      }
+    },
+    {
+      "label": "cloud-candidate-1",
+      "block": 1,
+      "case": "cloud",
+      "arm": "candidate",
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "sha256": "ed7f213b23c2b24f6ceabe2f2b8187f839292ff5b7d917dd057e7004d149b30f",
+      "returncode": 0,
+      "elapsed_s": 51.3,
+      "usage": [
+        {
+          "input_tokens": 161121,
+          "cached_input_tokens": 113152,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1672,
+          "reasoning_output_tokens": 257
+        }
+      ],
+      "answer": "1. **Cloud Build から `apply` へ。** `apply-main-release` は `inspect-rails-artifact` と `select-engine-artifact` の完了を待ちます。`release_scope == full` かつ `controller_recovery == 0` が必須で、`continuation-a240` はここで終了します。通常の `release_path == full` では Chromium・Playwright を用意し、Rails の digest 参照とソース SHA・ビルド ID・状態ディレクトリを渡して `main_release.py apply` を実行します。`cloudbuild.yaml:261–315`\n\n2. **Runner の起動と結果取得。** `rpc` は Job を describe し、所定のサービスアカウント、`maxRetries == 0`、単一コンテナ、期待イメージ、`--preflight-only`、`--confirm-live-call` の不在、binding 検査の通過を確認して一度起動します。起動応答が `accepted` のときだけ、その execution の `Completed` を5秒間隔で最大600秒ポーリングします。`True` または `False` になったら、その execution のログを読みます。成功時は指定 `kind` が1件なら返し、0件なら期限まで待ち、複数なら曖昧として即エラーにします。失敗時は、エラーレコードが1件で理由コードが所定の形式ならそのコードを使い、それ以外は `main_release_rpc_failed_no_resend` で停止します。期限切れは `main_release_rpc_observation_timeout_no_resend` です。`script/main_release.py:238–246` `script/main_release.py:517–544`\n\n3. **lease と Cloud Run 更新の順序。** 短い cutover は `preparing_open` で Rails・Worker の候補を先に準備します。`wait_to_pause` はソースと昇格用 payload を確認して `begin` を呼び、`paused_verified` の lease ACK を受けてから戻ります。15秒後に試し直すのは `main_release_not_drained` と `main_release_reservation_due` の場合だけです。`promote_short` は ACK 後に状態を再取得し、各リソースの最新 `resourceVersion` で Runner・Rails・Worker を並列更新して反映を確認します。通常更新は `begin` が先で、各 `mutate` はソース確認 → Runner による読み取り専用の lease `check` → Cloud Run の状態確認 → `replace_once` の順です。`script/main_release.py:110–119` `script/main_release.py:1004–1031` `script/main_release.py:1084–1097` `script/main_release.py:1230–1276` `script/main_release.py:1305–1355`\n\n4. **応答不明時の自動再送はありません。** Runner の起動 ACK が `accepted` 以外なら `main_release_rpc_ack_unknown_no_resend`、Cloud Run の Replace 呼び出しが例外になれば `main_release_mutation_ack_unknown_no_resend` で停止します。回帰テスト `test_unknown_final_ack_is_not_resent_after_successful_resume` は、resume 成功直後の RPC 応答喪失を模擬し、`RuntimeError` が `ack_unknown_no_resend` に一致すること、`len(attempts) == 1`、`cloud.paused` が偽、`cloud.audit == 2`、`replace` イベントが11件であることを実際にアサートしています。`script/main_release.py:517–524` `script/main_release.py:837–855` `script/tests/test_main_release_speed.py:88–104`",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "main_release.py",
+                    "waitFor",
+                    "_RELEASE"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def rpc(",
+                    "wait_to_pause",
+                    "promote_short",
+                    "def mutate(",
+                    "acquire_lease",
+                    "Runner",
+                    "def apply"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "ambiguous",
+                    "not_retr",
+                    "no_retr",
+                    "not_resend",
+                    "uncertain",
+                    "wait_to_pause",
+                    "promote_short"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 19000
+          },
+          "body_chars": 35652,
+          "body_bytes": 35652,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def runner_safe",
+                    "def move(",
+                    "def replace_once(",
+                    "def deliver(",
+                    "def apply(",
+                    "OPEN_WAIT_SECONDS",
+                    "'begin'",
+                    "def short_promotion_payloads",
+                    "def restore_open"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "ack_unknown",
+                    "run_runner_once",
+                    "replace_once",
+                    "rpc",
+                    "def test_",
+                    "assert_called_once"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 15500
+          },
+          "body_chars": 13208,
+          "body_bytes": 13208,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=15 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def accept_ack",
+                    "def replace(",
+                    "def main(",
+                    "def source_fence",
+                    "def prepare_gate",
+                    "main_release_mutation_ack_unknown_no_resend",
+                    "short_components",
+                    "verified_unknown"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 12000
+          },
+          "body_chars": 10634,
+          "body_bytes": 10634,
+          "footer": [
+            "# evidence_scope script/main_release.py:907-975 (unselected; frequent matches only)",
+            "# evidence_scope script/main_release.py:1357-1359 (unselected; frequent matches only)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=31 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def fence(",
+                    "def fence_for_projection",
+                    "self.short_components =",
+                    "def verify(self)",
+                    "def set_cap",
+                    "def prepare_candidate"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 9000
+          },
+          "body_chars": 10967,
+          "body_bytes": 10967,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 161121,
+        "cached_input": 113152,
+        "uncached_input": 47969,
+        "session_output": 1672,
+        "elapsed_s": 51.3,
+        "retrieve_calls": 4,
+        "retrieve_errors": 0,
+        "search_followup_calls": 3,
+        "read_ops": 0,
+        "intents": {
+          "evidence": 7
+        },
+        "first_return_chars": 35652,
+        "first_exact_lines": 96,
+        "final_exact_lines": 145,
+        "expected_exact_lines": 145,
+        "raw_return_chars_total": 70461,
+        "embedding_marker": false,
+        "cache_hit_share": 0.7022796531799083,
+        "tool_body_tokens": 17412,
+        "first_tool_body_tokens": 9192,
+        "tool_argument_tokens": 356,
+        "returned_source_lines": 988,
+        "distinct_source_lines": 988,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 14664
+      },
+      "first_missing_lines": [
+        [
+          "script/main_release.py",
+          837
+        ],
+        [
+          "script/main_release.py",
+          838
+        ],
+        [
+          "script/main_release.py",
+          839
+        ],
+        [
+          "script/main_release.py",
+          840
+        ],
+        [
+          "script/main_release.py",
+          841
+        ],
+        [
+          "script/main_release.py",
+          842
+        ],
+        [
+          "script/main_release.py",
+          843
+        ],
+        [
+          "script/main_release.py",
+          844
+        ],
+        [
+          "script/main_release.py",
+          845
+        ],
+        [
+          "script/main_release.py",
+          846
+        ],
+        [
+          "script/main_release.py",
+          847
+        ],
+        [
+          "script/main_release.py",
+          848
+        ],
+        [
+          "script/main_release.py",
+          849
+        ],
+        [
+          "script/main_release.py",
+          850
+        ],
+        [
+          "script/main_release.py",
+          851
+        ],
+        [
+          "script/main_release.py",
+          852
+        ],
+        [
+          "script/main_release.py",
+          853
+        ],
+        [
+          "script/main_release.py",
+          854
+        ],
+        [
+          "script/main_release.py",
+          855
+        ],
+        [
+          "script/main_release.py",
+          1004
+        ],
+        [
+          "script/main_release.py",
+          1005
+        ],
+        [
+          "script/main_release.py",
+          1006
+        ],
+        [
+          "script/main_release.py",
+          1007
+        ],
+        [
+          "script/main_release.py",
+          1008
+        ],
+        [
+          "script/main_release.py",
+          1009
+        ],
+        [
+          "script/main_release.py",
+          1010
+        ],
+        [
+          "script/main_release.py",
+          1011
+        ],
+        [
+          "script/main_release.py",
+          1012
+        ],
+        [
+          "script/main_release.py",
+          1013
+        ],
+        [
+          "script/main_release.py",
+          1014
+        ],
+        [
+          "script/main_release.py",
+          1093
+        ],
+        [
+          "script/main_release.py",
+          1094
+        ],
+        [
+          "script/main_release.py",
+          1095
+        ],
+        [
+          "script/main_release.py",
+          1096
+        ],
+        [
+          "script/main_release.py",
+          1097
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          88
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          89
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          90
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          91
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          92
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          93
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          94
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          95
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          96
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          97
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          98
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          99
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          100
+        ],
+        [
+          "script/tests/test_main_release_speed.py",
+          101
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        9192,
+        3184,
+        2526,
+        2510
+      ],
+      "body_sha256_per_call": [
+        "b89a278e023f885c74b8a4a61fde10b8b2c12b9edab9e9045d7c1f41dcc69f47",
+        "2a2c8112dcab39aa8185c6e23e77279ba73f2b9069f2a49e21ff5a8c2d7f9fd6",
+        "8c1eadd62cfe318f1229eba9b38d8217bf9343a265c9a0d2a942f54c3d232d6d",
+        "3d3818b6e48a6ab3441677444fe9d1084f7fb360b870bcf8ef66d4033904f14d"
+      ],
+      "quality": {
+        "passed": 7,
+        "notes": [],
+        "citations_checked": 11
+      }
+    },
+    {
+      "label": "scope-candidate-1",
+      "block": 1,
+      "case": "scope",
+      "arm": "candidate",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "sha256": "ed7f213b23c2b24f6ceabe2f2b8187f839292ff5b7d917dd057e7004d149b30f",
+      "returncode": 0,
+      "elapsed_s": 50.094,
+      "usage": [
+        {
+          "input_tokens": 93040,
+          "cached_input_tokens": 61312,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1732,
+          "reasoning_output_tokens": 505
+        }
+      ],
+      "answer": "はい。MCP の設定ルートが `~/projects` なら、各検索で `search.paths` に配下のプロジェクトを指定して、そのプロジェクトに限定できます。\n\n1. **起動時のルート**。引数を省略すると、`jrg-mcp.sh` は `pwd -P` で得た物理パスを `--root` に渡します。作業ディレクトリが `~/projects` なら、その実パスが使われます。明示時は第1引数 `$1` をそのまま渡し、空文字は終了コード `2` で拒否します。`scripts/jrg-mcp.sh:5`、`scripts/jrg-mcp.sh:70`\n\n2. **検索範囲**。`search.paths` は既存のファイルやディレクトリを指定する1〜64個の文字列の配列です。省略時は設定ルート全体（`.`）が対象です。たとえば `~/projects/my-project` に限定するには、`search` の中で `\"paths\": [\"my-project\"]` を指定します。ファイル名で候補を絞るなら、既知の親ディレクトリを `paths` に、`\"globs\": [\"*.rs\"]` のような名前のパターンを `globs` に指定します。本文の検索語 `patterns` は必須です。`src/mcp.rs:125`、`src/mcp.rs:269`、`src/mcp.rs:307`、`src/mcp.rs:453`、`docs/CODEX_RETRIEVAL.md:29`\n\n3. **パスの検証**。相対パスは正規化済みの設定ルートを基準に解決し、絶対パスはその場所を直接解決します。`-` は標準入力を表すため拒否します。シンボリックリンクをたどった結果も含め、正規化後にルート外へ出るパスは拒否し、ルート内の通常ファイルかディレクトリだけを許可します。検証後は相対パスなら入力時の表記、絶対パスなら正規化後の表記を保持します。`src/mcp.rs:53`、`src/mcp.rs:92`、`src/mcp.rs:109`、`src/mcp.rs:118`\n\n4. **不正要求のテスト**。`invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change` は、正常な読み取りに続けてルート外の絶対パスを読むバッチ、ルート外へのシンボリックリンクの読み取り、未知の検索キーを試します。実アサーションは以下のとおりです。実装でも、バッチ全体の検証に成功した場合にだけ実行へ進みます。`tests/mcp.rs:312`、`tests/mcp.rs:319`、`tests/mcp.rs:330`、`src/mcp.rs:524`、`src/mcp.rs:546`\n\n   ```rust\n   for result in &out[1..] {\n       assert_eq!(result[\"result\"][\"isError\"], true, \"{result}\");\n       assert!(!result.to_string().contains(\"PRIVATE\"));\n   }\n   assert!(!d.path().join(\"state.json\").exists());\n   ```",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 13500,
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "patterns": [
+                    "--root",
+                    "$1",
+                    "$PWD"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "設定ルート",
+                    "相対パス",
+                    "search.paths",
+                    "~/projects",
+                    "globs"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "paths:",
+                    "canonicalize",
+                    "starts_with",
+                    "outside",
+                    "is_absolute",
+                    "globs:",
+                    "seen"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "symlink",
+                    "outside",
+                    "invalid",
+                    "seen",
+                    "canonical",
+                    "\"-\""
+                  ],
+                  "intent": "evidence"
+                }
+              }
+            ]
+          },
+          "body_chars": 34545,
+          "body_bytes": 36523,
+          "footer": [
+            "# evidence_scope src/mcp.rs:146-327 (scope_limited; read only missing lines)",
+            "# evidence_scope src/mcp.rs:328-451 (scope_limited; read only missing lines)",
+            "# evidence_scope tests/mcp.rs:1125-1488 (scope_limited; read only missing lines)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# scope_limited=3 (local scopes; not full functions)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 5600,
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "グローバル",
+                    "jrg-mcp.sh",
+                    "--root",
+                    "設定root"
+                  ],
+                  "intent": "locate",
+                  "context": 2
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 223,
+                  "end": 268
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 275,
+                  "end": 313
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "self.plan(",
+                    "crate::batch",
+                    "isError",
+                    "fn call"
+                  ],
+                  "intent": "locate",
+                  "context": 4
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "fn exchange(",
+                    "state.json",
+                    "contains(\"allowed\")"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              }
+            ]
+          },
+          "body_chars": 8203,
+          "body_bytes": 9543,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=20 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 93040,
+        "cached_input": 61312,
+        "uncached_input": 31728,
+        "session_output": 1732,
+        "elapsed_s": 50.094,
+        "retrieve_calls": 2,
+        "retrieve_errors": 0,
+        "search_followup_calls": 1,
+        "read_ops": 2,
+        "intents": {
+          "evidence": 4,
+          "locate": 3
+        },
+        "first_return_chars": 34545,
+        "first_exact_lines": 93,
+        "final_exact_lines": 96,
+        "expected_exact_lines": 96,
+        "raw_return_chars_total": 42748,
+        "embedding_marker": false,
+        "cache_hit_share": 0.6589853826311264,
+        "tool_body_tokens": 12061,
+        "first_tool_body_tokens": 9732,
+        "tool_argument_tokens": 322,
+        "returned_source_lines": 804,
+        "distinct_source_lines": 804,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 10059
+      },
+      "first_missing_lines": [
+        [
+          "src/mcp.rs",
+          242
+        ],
+        [
+          "src/mcp.rs",
+          243
+        ],
+        [
+          "src/mcp.rs",
+          244
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        9732,
+        2329
+      ],
+      "body_sha256_per_call": [
+        "624c202df69cd95dd678498742cdf4f66d2af7811f2b4b03874f68c9b3e8e813",
+        "97dd02212df928ceda6ad3ead2d699f4114ca67baeccbb06549a844e30f11afb"
+      ],
+      "quality": {
+        "passed": 4,
+        "notes": [],
+        "citations_checked": 16
+      }
+    },
+    {
+      "label": "scope-current-1",
+      "block": 1,
+      "case": "scope",
+      "arm": "current",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "sha256": "de1517f8c042b544d71bcdbbb683f48bd8cf27bfa65af700f31f6a5837b02529",
+      "returncode": 0,
+      "elapsed_s": 40.532,
+      "usage": [
+        {
+          "input_tokens": 120551,
+          "cached_input_tokens": 101248,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1536,
+          "reasoning_output_tokens": 290
+        }
+      ],
+      "answer": "はい。グローバルMCPの設定rootが `~/projects` なら、検索ごとに `search.paths: [\"my-project\"]` を指定して `~/projects/my-project` に限定できます。`docs/CODEX_RETRIEVAL.md:29`、`src/mcp.rs:269–274`\n\n1. **起動時のroot**。`jrg-mcp.sh` は引数を省略すると `pwd -P` で得た起動時の作業ディレクトリを、明示すると第1引数をそのまま `--root` に渡します。空の第1引数は終了コード `2` で拒否します。`scripts/jrg-mcp.sh:5–10`、`scripts/jrg-mcp.sh:70`\n\n2. **検索範囲**。`search.paths` は既存のファイルやディレクトリを指す文字列の配列で、1〜64件です。省略時は `[\".\"]`、つまり設定root全体が対象です。個別プロジェクトには `[\"my-project\"]` を指定します。`search.globs: [\"*.rs\"]` は対象内のファイル名を絞るフィルターで、内容の検索語は `search.patterns` に指定します。`src/mcp.rs:125–144`、`src/mcp.rs:269–274`、`src/mcp.rs:307–310`、`docs/CODEX_RETRIEVAL.md:29`\n\n3. **パス検証**。相対パスは設定root基準、絶対パスはその絶対位置で解決し、正規化後にroot配下の通常ファイルかディレクトリであることを確認します。`-` は標準入力を示すため拒否し、シンボリックリンクなどで解決先がroot外になる指定も拒否します。検証後は相対パスなら入力表記を保持し、絶対パスなら正規化済みの表記を使います。`src/mcp.rs:53–56`、`src/mcp.rs:92–123`\n\n4. **不正要求のテスト**。`invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change` は、正常な読み取りの後ろにroot外の絶対パスを含むバッチ、root外へのリンク、未知の検索引数を送ります。実装は計画全体の検証に成功してからバッチを実行します。テストの実アサーションは次の3つです。`tests/mcp.rs:312–334`、`src/mcp.rs:524–546`\n\n   ```rust\n   assert_eq!(result[\"result\"][\"isError\"], true, \"{result}\");\n   assert!(!result.to_string().contains(\"PRIVATE\"));\n   assert!(!d.path().join(\"state.json\").exists());\n   ```",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "--root",
+                    "設定ルート",
+                    "${1",
+                    "pwd"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "設定ルート",
+                    "相対パス",
+                    "search.paths",
+                    "~/projects",
+                    "globs"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "search.paths",
+                    "resolve_path",
+                    "canonicalize",
+                    "relative_path",
+                    "starts_with",
+                    "outside",
+                    "Some(\"-\")",
+                    "must not be empty",
+                    "globs"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "search.paths",
+                    "outside",
+                    "symlink",
+                    "seen",
+                    "\"-\"",
+                    "invalid path",
+                    "relative"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 15000
+          },
+          "body_chars": 32795,
+          "body_bytes": 34773,
+          "footer": [
+            "# evidence_scope src/mcp.rs:146-327 (scope_limited; read only missing lines)",
+            "# evidence_scope src/mcp.rs:328-451 (scope_limited; read only missing lines)",
+            "# evidence_scope tests/mcp.rs:1125-1488 (scope_limited; read only missing lines)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# scope_limited=3 (local scopes; not full functions)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "self.plan(",
+                    "run_batch",
+                    "\"read.path\")?",
+                    "--root"
+                  ],
+                  "context": 5
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "グローバル",
+                    "設定ルート",
+                    "~/projects",
+                    "jrg-mcp.sh",
+                    "設定root",
+                    "相対パス"
+                  ],
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "fn exchange(",
+                    "stdin is not a source path",
+                    "path escapes configured MCP root",
+                    "invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change"
+                  ],
+                  "context": 2
+                }
+              }
+            ],
+            "max_tokens": 8500
+          },
+          "body_chars": 2363,
+          "body_bytes": 3483,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=10 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 533,
+                  "end": 547
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 321,
+                  "end": 327
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 11,
+                  "end": 19
+                }
+              }
+            ],
+            "max_tokens": 2500
+          },
+          "body_chars": 1410,
+          "body_bytes": 1410,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 120551,
+        "cached_input": 101248,
+        "uncached_input": 19303,
+        "session_output": 1536,
+        "elapsed_s": 40.532,
+        "retrieve_calls": 3,
+        "retrieve_errors": 0,
+        "search_followup_calls": 1,
+        "read_ops": 3,
+        "intents": {
+          "evidence": 4,
+          "locate": 3
+        },
+        "first_return_chars": 32795,
+        "first_exact_lines": 93,
+        "final_exact_lines": 96,
+        "expected_exact_lines": 96,
+        "raw_return_chars_total": 36568,
+        "embedding_marker": false,
+        "cache_hit_share": 0.8398768985740475,
+        "tool_body_tokens": 10531,
+        "first_tool_body_tokens": 9223,
+        "tool_argument_tokens": 393,
+        "returned_source_lines": 681,
+        "distinct_source_lines": 681,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 8748
+      },
+      "first_missing_lines": [
+        [
+          "src/mcp.rs",
+          242
+        ],
+        [
+          "src/mcp.rs",
+          243
+        ],
+        [
+          "src/mcp.rs",
+          244
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        9223,
+        972,
+        336
+      ],
+      "body_sha256_per_call": [
+        "216574372d91282863f7217a5903d62aca30aa87364ee785c755148956033620",
+        "5ad3fa1736d90e177be1015a7e0a677e19a917f89d2fc6b964eb13326e5dbc4d",
+        "a0a56e4e8ff550c537a85ab0dfe0049cd0b1cfd6d382cc14e3f04ab94f9432a3"
+      ],
+      "quality": {
+        "passed": 4,
+        "notes": [],
+        "citations_checked": 12
+      }
+    },
+    {
+      "label": "scope-current-2",
+      "block": 2,
+      "case": "scope",
+      "arm": "current",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "sha256": "de1517f8c042b544d71bcdbbb683f48bd8cf27bfa65af700f31f6a5837b02529",
+      "returncode": 0,
+      "elapsed_s": 40.379,
+      "usage": [
+        {
+          "input_tokens": 111965,
+          "cached_input_tokens": 70656,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1423,
+          "reasoning_output_tokens": 126
+        }
+      ],
+      "answer": "はい。`~/projects` を設定ルートにすれば、`search.paths: [\"my-project\"]` で、検索を既存の `~/projects/my-project` に限定できます。`docs/CODEX_RETRIEVAL.md:29`\n\n1. **起動時のルート**。引数を省略すると `pwd -P` で取得した物理カレントディレクトリを `--root` に渡します。明示した場合は第1引数をそのまま渡し、空文字なら終了コード `2` で拒否します。`scripts/jrg-mcp.sh:5`、`scripts/jrg-mcp.sh:70`\n2. **検索対象**。`search.paths` は既存のファイルまたはディレクトリを表す文字列の配列で、指定時は1〜64件です。省略すると `.`、つまり設定ルート全体が対象です。ファイル名で絞るには、たとえば `paths: [\"my-project\"]` と `globs: [\"*.rs\"]` を併用します。`globs` はファイル名フィルターで、検索語の `patterns` は必須です。`src/mcp.rs:125`、`src/mcp.rs:269`、`src/mcp.rs:307`、`src/mcp.rs:453`、`docs/CODEX_RETRIEVAL.md:29`\n3. **パスの解決と検証**。相対パスは設定ルート基準、絶対パスはそのパス自体を正規化します。`-` は標準入力指定として拒否します。シンボリックリンクをたどった結果を含め、正規化先がルート外なら拒否し、ルート内でも通常ファイルかディレクトリであることを求めます。検証後は相対パスの入力表記を保持し、絶対パスは正規化後の表記を使います。`src/mcp.rs:53`、`src/mcp.rs:92`、`src/mcp.rs:109`、`src/mcp.rs:118`\n4. **不正な要求のテスト**。`invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change` は、正常な `x` の読み取りにルート外の絶対パスを続けたバッチ、ルート外へのシンボリックリンク（Unix）、未知の検索引数を検証します。実装は全操作の検証が成功してからバッチを実行します。`tests/mcp.rs:312`、`tests/mcp.rs:319`、`src/mcp.rs:527`、`src/mcp.rs:546`\n\n   実アサーションは以下のとおりです。`tests/mcp.rs:330`\n\n   ```rust\n   for result in &out[1..] {\n       assert_eq!(result[\"result\"][\"isError\"], true, \"{result}\");\n       assert!(!result.to_string().contains(\"PRIVATE\"));\n   }\n   assert!(!d.path().join(\"state.json\").exists());\n   ```",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "patterns": [
+                    "--root",
+                    "BASH_SOURCE",
+                    "${1"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "設定ルート",
+                    "相対パス",
+                    "search.paths",
+                    "globs",
+                    "~/projects"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "canonicalize",
+                    "starts_with",
+                    "is_absolute",
+                    "Vec<String>",
+                    "symlink",
+                    "validated_paths",
+                    "Some(\"-\")"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "symlink",
+                    "search.paths",
+                    "outside root",
+                    "has_been_read",
+                    "invalid_path",
+                    "invalid_request",
+                    "read_state",
+                    "already_seen",
+                    "seen"
+                  ],
+                  "intent": "evidence"
+                }
+              }
+            ],
+            "max_tokens": 20000
+          },
+          "body_chars": 23486,
+          "body_bytes": 25460,
+          "footer": [
+            "# evidence_scope src/mcp.rs:146-327 (scope_limited; read only missing lines)",
+            "# evidence_scope src/mcp.rs:328-451 (scope_limited; read only missing lines)",
+            "# evidence_scope tests/mcp.rs:1125-1488 (scope_limited; read only missing lines)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# scope_limited=3 (local scopes; not full functions)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "patterns": [
+                    "root=",
+                    "pwd",
+                    "cd --"
+                  ],
+                  "intent": "locate",
+                  "context": 4
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "グローバル",
+                    "設定ルート",
+                    "相対パス"
+                  ],
+                  "intent": "locate",
+                  "context": 3
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "self.plan(",
+                    "\"--glob\"",
+                    "fn retrieve",
+                    "\"paths\":",
+                    "run_smart"
+                  ],
+                  "intent": "locate",
+                  "context": 6
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change",
+                    "fn exchange"
+                  ],
+                  "intent": "locate",
+                  "context": 6
+                }
+              }
+            ],
+            "max_tokens": 9000
+          },
+          "body_chars": 7885,
+          "body_bytes": 8663,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=20 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 236,
+                  "end": 268
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 321,
+                  "end": 327
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 534,
+                  "end": 552
+                }
+              }
+            ],
+            "max_tokens": 3500
+          },
+          "body_chars": 2760,
+          "body_bytes": 2760,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 111965,
+        "cached_input": 70656,
+        "uncached_input": 41309,
+        "session_output": 1423,
+        "elapsed_s": 40.379,
+        "retrieve_calls": 3,
+        "retrieve_errors": 0,
+        "search_followup_calls": 1,
+        "read_ops": 3,
+        "intents": {
+          "evidence": 4,
+          "locate": 4
+        },
+        "first_return_chars": 23486,
+        "first_exact_lines": 87,
+        "final_exact_lines": 96,
+        "expected_exact_lines": 96,
+        "raw_return_chars_total": 34131,
+        "embedding_marker": false,
+        "cache_hit_share": 0.6310543473406868,
+        "tool_body_tokens": 9817,
+        "first_tool_body_tokens": 6984,
+        "tool_argument_tokens": 409,
+        "returned_source_lines": 660,
+        "distinct_source_lines": 660,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 8072
+      },
+      "first_missing_lines": [
+        [
+          "scripts/jrg-mcp.sh",
+          5
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          6
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          7
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          8
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          9
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          10
+        ],
+        [
+          "src/mcp.rs",
+          242
+        ],
+        [
+          "src/mcp.rs",
+          243
+        ],
+        [
+          "src/mcp.rs",
+          244
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        6984,
+        2225,
+        608
+      ],
+      "body_sha256_per_call": [
+        "7722e81628be149be799d30b637a4d8e2e1a0de2bb282360951ba01a895c91e7",
+        "05fca8fe490eeaffd3f3b4c44bb24ed8f34585011660e60027769a4768c81cb7",
+        "12ade471039117d37c433ac3e4dd4d9a2a9ec15ff5457f937300a5795611a65d"
+      ],
+      "quality": {
+        "passed": 4,
+        "notes": [],
+        "citations_checked": 17
+      }
+    },
+    {
+      "label": "scope-candidate-2",
+      "block": 2,
+      "case": "scope",
+      "arm": "candidate",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "sha256": "ed7f213b23c2b24f6ceabe2f2b8187f839292ff5b7d917dd057e7004d149b30f",
+      "returncode": 0,
+      "elapsed_s": 39.613,
+      "usage": [
+        {
+          "input_tokens": 122975,
+          "cached_input_tokens": 97664,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1509,
+          "reasoning_output_tokens": 282
+        }
+      ],
+      "answer": "はい。`~/projects` を root にして起動すれば、各検索で `search.paths` に `[\"my-project\"]` を指定して、既存の `~/projects/my-project` に検索を限定できます。`docs/CODEX_RETRIEVAL.md:29`、`src/mcp.rs:269`、`src/mcp.rs:316`\n\n1. **起動時の root** — 引数を省略すると `pwd -P` が返す起動時の物理パスを使います。明示すると第1引数 `$1` をそのまま `--root \"$root\"` に渡します。空文字は終了コード `2` で拒否します。`scripts/jrg-mcp.sh:5`、`scripts/jrg-mcp.sh:70`\n2. **検索範囲** — `search.paths` は既存のファイルまたはディレクトリを示す文字列の配列で、1〜64件です。省略時は `.`、つまり設定 root 全体が対象です。`paths` で検索範囲を選び、ファイル名のパターンで絞る場合は `globs`（例 `[\"*.rs\"]`）を使います。`docs/CODEX_RETRIEVAL.md:29`、`src/mcp.rs:125`、`src/mcp.rs:269`、`src/mcp.rs:307`\n3. **解決と検証** — 相対パスは設定 root 基準、絶対パスはその場所から解決します。正規化して既存の通常ファイルまたはディレクトリであることを確認し、`..` やシンボリックリンクの解決先が root 外なら拒否します。`-` も標準入力指定として拒否します。検証後、相対パスは入力時の表記、絶対パスは正規化後の表記を保持します。`src/mcp.rs:53`、`src/mcp.rs:92`、`src/mcp.rs:109`、`src/mcp.rs:118`\n4. **不正な要求のテスト** — `invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change` は、正常な `read` の後に root 外の絶対パスを含むバッチ、root 外を指すシンボリックリンクの読み取り、未知のキー付き検索を送ります。実装は要求全体の検証に成功した場合だけバッチを実行します。テストの実アサーションは次のとおりです。`src/mcp.rs:524`、`src/mcp.rs:546`、`tests/mcp.rs:312`、`tests/mcp.rs:329`\n\n   ```rust\n   for result in &out[1..] {\n       assert_eq!(result[\"result\"][\"isError\"], true, \"{result}\");\n       assert!(!result.to_string().contains(\"PRIVATE\"));\n   }\n   assert!(!d.path().join(\"state.json\").exists());\n   ```",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "patterns": [
+                    "--root",
+                    "${1",
+                    "PWD"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "設定ルート",
+                    "相対パス",
+                    "search.paths",
+                    "globs",
+                    "~/projects"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "canonicalize",
+                    "strip_prefix",
+                    "starts_with",
+                    "root",
+                    "globs"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "symlink",
+                    "outside",
+                    "既読",
+                    "invalid",
+                    "resume"
+                  ],
+                  "intent": "evidence"
+                }
+              }
+            ],
+            "max_tokens": 19000
+          },
+          "body_chars": 36419,
+          "body_bytes": 38445,
+          "footer": [
+            "# evidence_scope src/mcp.rs:146-327 (scope_limited; read only missing lines)",
+            "# evidence_scope src/mcp.rs:328-451 (scope_limited; read only missing lines)",
+            "# evidence_scope src/mcp.rs:475-578 (scope_limited; read only missing lines)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# scope_limited=3 (local scopes; not full functions)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "グローバル",
+                    "jrg-mcp.sh",
+                    "固定root",
+                    "相対パス"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "self.plan(",
+                    "run_with",
+                    "run_batch",
+                    "write_response",
+                    "let (args, plan)"
+                  ],
+                  "intent": "locate",
+                  "context": 4
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "fn exchange",
+                    "invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change",
+                    "state.json"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              }
+            ],
+            "max_tokens": 5200
+          },
+          "body_chars": 1036,
+          "body_bytes": 1324,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=24 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 529,
+                  "end": 558
+                }
+              },
+              {
+                "read": {
+                  "path": "docs/CODEX_RETRIEVAL.md",
+                  "start": 32,
+                  "end": 47
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 8,
+                  "end": 24
+                }
+              }
+            ],
+            "max_tokens": 3800
+          },
+          "body_chars": 3011,
+          "body_bytes": 4327,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=10 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 122975,
+        "cached_input": 97664,
+        "uncached_input": 25311,
+        "session_output": 1509,
+        "elapsed_s": 39.613,
+        "retrieve_calls": 3,
+        "retrieve_errors": 0,
+        "search_followup_calls": 1,
+        "read_ops": 3,
+        "intents": {
+          "evidence": 4,
+          "locate": 3
+        },
+        "first_return_chars": 36419,
+        "first_exact_lines": 93,
+        "final_exact_lines": 93,
+        "expected_exact_lines": 96,
+        "raw_return_chars_total": 40466,
+        "embedding_marker": false,
+        "cache_hit_share": 0.7941776783899166,
+        "tool_body_tokens": 11865,
+        "first_tool_body_tokens": 10350,
+        "tool_argument_tokens": 364,
+        "returned_source_lines": 783,
+        "distinct_source_lines": 783,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 9875
+      },
+      "first_missing_lines": [
+        [
+          "src/mcp.rs",
+          242
+        ],
+        [
+          "src/mcp.rs",
+          243
+        ],
+        [
+          "src/mcp.rs",
+          244
+        ]
+      ],
+      "final_missing_lines": [
+        [
+          "src/mcp.rs",
+          242
+        ],
+        [
+          "src/mcp.rs",
+          243
+        ],
+        [
+          "src/mcp.rs",
+          244
+        ]
+      ],
+      "body_tokens_per_call": [
+        10350,
+        373,
+        1142
+      ],
+      "body_sha256_per_call": [
+        "f199726954055901525b9c958b3bced5210a19c9f8b3fc528f7c7dd0238687e9",
+        "086140a2768f4e6974f2de95707938532a46ead5bb426da0fe9ce12acedfa4a2",
+        "65201d54270bd205406eac83518c3f8d2f093cb6f3aab4f7699f57486714a84a"
+      ],
+      "quality": {
+        "passed": 4,
+        "notes": [],
+        "citations_checked": 17
+      }
+    },
+    {
+      "label": "cloud-candidate-2",
+      "block": 2,
+      "case": "cloud",
+      "arm": "candidate",
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "sha256": "ed7f213b23c2b24f6ceabe2f2b8187f839292ff5b7d917dd057e7004d149b30f",
+      "returncode": 0,
+      "elapsed_s": 46.146,
+      "usage": [
+        {
+          "input_tokens": 116936,
+          "cached_input_tokens": 96640,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1757,
+          "reasoning_output_tokens": 284
+        }
+      ],
+      "answer": "1. **Cloud Build → `apply`**。`apply-main-release` は `inspect-rails-artifact` と `select-engine-artifact` の成功を待ちます。上流ではリリース範囲の選択、契約テスト、継続経路の判定を経て、Rails と Engine の成果物を準備します。通常の full 経路では `release_scope=full`、`controller_recovery=0`、`release_path=full` で、Chromium と Playwright を準備し、選択済み Rails イメージを渡して `main_release.py apply` を実行します。`continuation-a240` はそこで早期終了します。`cloudbuild.yaml:17`、`cloudbuild.yaml:29`、`cloudbuild.yaml:46`、`cloudbuild.yaml:194`、`cloudbuild.yaml:242`、`cloudbuild.yaml:279`、`cloudbuild.yaml:296`、`cloudbuild.yaml:304`\n\n2. **Runner の起動と結果取得**。`rpc` は Job のサービスアカウント、`maxRetries=0`、単一コンテナ、期待イメージ、`--preflight-only`、`--confirm-live-call` の不在、バインディングを検証してから一度だけ起動します。起動応答が `accepted` なら、その実行名の `Completed` を5秒間隔で最大600秒ポーリングし、終端状態になってから同じ実行のログを読みます。失敗時は `main_release_rpc_error` が1件で理由コードが規定形式ならそのコードを返す例外を出し、それ以外は `main_release_rpc_failed_no_resend`。成功時は要求した `kind` が1件なら返し、複数なら曖昧として停止、0件ならログ到着を待って期限切れで停止します。`script/main_release.py:238`、`script/main_release.py:517`、`script/main_release.py:525`、`script/main_release.py:534`、`script/main_release.py:539`\n\n3. **lease と Cloud Run 更新の順序**。短い cutover は `stage` で `preparing_open` に入り、候補を準備・検証してから `wait_to_pause` で `begin` を呼びます。待ち直すのは `main_release_not_drained` と `main_release_reservation_due` の2つだけです。`paused_verified` の lease ACK を検証した後、`promote_short` が最新の `resourceVersion` を使い、claim を停止したまま各リソースを並行更新します。通常経路は `begin` の ACK が先で、各 `mutate` はソース確認 → Runner 経由の読み取り専用 lease 確認（復元中は `check_open`）→ `fence` → `replace_once` の順です。`script/main_release.py:1004`、`script/main_release.py:1016`、`script/main_release.py:1027`、`script/main_release.py:1084`、`script/main_release.py:1230`、`script/main_release.py:1262`、`script/main_release.py:1325`\n\n4. **応答不明時は再送しません**。起動は `main_release_rpc_ack_unknown_no_resend`、Cloud Run の `ReplaceJob`／`ReplaceService` の例外は `main_release_mutation_ack_unknown_no_resend` で停止します。回帰テスト `test_unknown_final_ack_is_not_resent_after_successful_resume` は、再開成功後の ACK 喪失を模擬し、`assertRaisesRegex(RuntimeError, 'ack_unknown_no_resend')`、`assertEqual(len(attempts), 1)`、`assertFalse(cloud.paused)`、`assertEqual(cloud.audit, 2)`、`assertEqual(len([k for k, _ in cloud.events if k == 'replace']), 11)` を確認します。`script/main_release.py:519`、`script/main_release.py:849`、`script/tests/test_main_release_speed.py:88`、`script/tests/test_main_release_speed.py:99`",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "main_release.py",
+                    "waitFor:",
+                    "_RELEASE_MODE"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def rpc(",
+                    "def wait_to_pause(",
+                    "def promote_short(",
+                    "def mutate(",
+                    "def acquire(",
+                    "def apply(",
+                    "run.jobs.run"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "regex": true,
+                  "patterns": [
+                    "def test_.*(ambiguous|unknown|resend|retry|replay|timeout|lost|no_retry)"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 19500
+          },
+          "body_chars": 28517,
+          "body_bytes": 28517,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def runner_safe(",
+                    "def replace_once(",
+                    "def move(",
+                    "def deliver(",
+                    "def deliver_short(",
+                    "def main(",
+                    "OPEN_WAIT_SECONDS =",
+                    "short_promotion_payloads",
+                    "rpc("
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "no_resend",
+                    "replace_once",
+                    "run_runner_once"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 15500
+          },
+          "body_chars": 11433,
+          "body_bytes": 11433,
+          "footer": [
+            "# evidence_scope script/main_release.py:517-544 (unselected; frequent matches only)",
+            "# evidence_scope script/main_release.py:616-641 (unselected; frequent matches only)",
+            "# evidence_scope script/main_release.py:644-728 (unselected; frequent matches only)",
+            "# evidence_scope script/main_release.py:700-709 (unselected; frequent matches only)",
+            "# evidence_scope script/main_release.py:749-834 (unselected; frequent matches only)",
+            "# evidence_scope script/main_release.py:1184-1228 (unselected; frequent matches only)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=32 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def replace(",
+                    "def begin(",
+                    "def prepare_gate(",
+                    "def accept_ack(",
+                    "self.short_cutover =",
+                    "check_open",
+                    "main_release_mutation_ack_unknown_no_resend"
+                  ]
+                }
+              },
+              {
+                "read": {
+                  "path": "script/tests/test_main_release_speed.py",
+                  "start": 1,
+                  "end": 115
+                }
+              }
+            ],
+            "max_tokens": 12500
+          },
+          "body_chars": 14418,
+          "body_bytes": 14418,
+          "footer": [
+            "# evidence_scope script/main_release.py:700-709 (unselected; frequent matches only)",
+            "# evidence_scope script/main_release.py:731-746 (unselected; frequent matches only)",
+            "# evidence_scope script/main_release.py:1084-1091 (unselected; frequent matches only)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=72 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 116936,
+        "cached_input": 96640,
+        "uncached_input": 20296,
+        "session_output": 1757,
+        "elapsed_s": 46.146,
+        "retrieve_calls": 3,
+        "retrieve_errors": 0,
+        "search_followup_calls": 2,
+        "read_ops": 1,
+        "intents": {
+          "evidence": 6
+        },
+        "first_return_chars": 28517,
+        "first_exact_lines": 110,
+        "final_exact_lines": 145,
+        "expected_exact_lines": 145,
+        "raw_return_chars_total": 54368,
+        "embedding_marker": false,
+        "cache_hit_share": 0.826434972976671,
+        "tool_body_tokens": 13682,
+        "first_tool_body_tokens": 7535,
+        "tool_argument_tokens": 316,
+        "returned_source_lines": 775,
+        "distinct_source_lines": 775,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 11428
+      },
+      "first_missing_lines": [
+        [
+          "script/main_release.py",
+          837
+        ],
+        [
+          "script/main_release.py",
+          838
+        ],
+        [
+          "script/main_release.py",
+          839
+        ],
+        [
+          "script/main_release.py",
+          840
+        ],
+        [
+          "script/main_release.py",
+          841
+        ],
+        [
+          "script/main_release.py",
+          842
+        ],
+        [
+          "script/main_release.py",
+          843
+        ],
+        [
+          "script/main_release.py",
+          844
+        ],
+        [
+          "script/main_release.py",
+          845
+        ],
+        [
+          "script/main_release.py",
+          846
+        ],
+        [
+          "script/main_release.py",
+          847
+        ],
+        [
+          "script/main_release.py",
+          848
+        ],
+        [
+          "script/main_release.py",
+          849
+        ],
+        [
+          "script/main_release.py",
+          850
+        ],
+        [
+          "script/main_release.py",
+          851
+        ],
+        [
+          "script/main_release.py",
+          852
+        ],
+        [
+          "script/main_release.py",
+          853
+        ],
+        [
+          "script/main_release.py",
+          854
+        ],
+        [
+          "script/main_release.py",
+          855
+        ],
+        [
+          "script/main_release.py",
+          1004
+        ],
+        [
+          "script/main_release.py",
+          1005
+        ],
+        [
+          "script/main_release.py",
+          1006
+        ],
+        [
+          "script/main_release.py",
+          1007
+        ],
+        [
+          "script/main_release.py",
+          1008
+        ],
+        [
+          "script/main_release.py",
+          1009
+        ],
+        [
+          "script/main_release.py",
+          1010
+        ],
+        [
+          "script/main_release.py",
+          1011
+        ],
+        [
+          "script/main_release.py",
+          1012
+        ],
+        [
+          "script/main_release.py",
+          1013
+        ],
+        [
+          "script/main_release.py",
+          1014
+        ],
+        [
+          "script/main_release.py",
+          1093
+        ],
+        [
+          "script/main_release.py",
+          1094
+        ],
+        [
+          "script/main_release.py",
+          1095
+        ],
+        [
+          "script/main_release.py",
+          1096
+        ],
+        [
+          "script/main_release.py",
+          1097
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        7535,
+        2790,
+        3357
+      ],
+      "body_sha256_per_call": [
+        "8b07cd1466b82010363acdd4dda00eaff5dacf34c01a86166d88a55bb1fae1cb",
+        "33d1f716c79f9a344f82a7fd7a459a9d2454a7730226aa9066695def80071576",
+        "5d77c3df68472b1e20c5c3cedb11f23a6d2ad3ee69d348efead682589fc83e42"
+      ],
+      "quality": {
+        "passed": 6,
+        "notes": [
+          "cutoverのresourceVersionと並行更新は説明したが、更新後の反映確認（Runnerおよび対象サービスのwait）を記載しなかった。"
+        ],
+        "citations_checked": 24
+      }
+    },
+    {
+      "label": "cloud-current-2",
+      "block": 2,
+      "case": "cloud",
+      "arm": "current",
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "sha256": "de1517f8c042b544d71bcdbbb683f48bd8cf27bfa65af700f31f6a5837b02529",
+      "returncode": 0,
+      "elapsed_s": 51.231,
+      "usage": [
+        {
+          "input_tokens": 163714,
+          "cached_input_tokens": 130816,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1866,
+          "reasoning_output_tokens": 191
+        }
+      ],
+      "answer": "1. **Cloud Build → `apply`**  \n   `release_scope=full` かつ `controller_recovery=0` が必須です。`select-release-scope` → `release-contract-tests` → `continue-owned-release` の後、Rails と Engine の成果物準備が進みます。`apply-main-release` の直接依存は `inspect-rails-artifact` と `select-engine-artifact` です。`continuation-a240` なら早期終了し、通常の `release_path=full` では Chromium と Playwright を準備して、Rails の digest 参照を渡して `main_release.py apply` を実行します。`cloudbuild.yaml:17–64` `cloudbuild.yaml:242–315`\n\n2. **`rpc` の起動と結果判定**  \n   Runner Job のサービスアカウントが `native.COMPUTE`、`maxRetries=0`、コンテナが1個で指定イメージと一致し、`--preflight-only` があり、`--confirm-live-call` とバインディング異常がないことを確認して1回起動します。`accepted` を受けたら、その実行名の `Completed` 条件を5秒間隔で最大600秒ポーリングし、終端状態では同じ実行名の Cloud Logging を読みます。`Completed=False` は即失敗で、形式が正しいエラー理由が1件だけあれば採用し、それ以外は `main_release_rpc_failed_no_resend` です。`Completed=True` では指定 `kind` が1件なら返し、0件ならログ到着を待ち、複数なら曖昧として即失敗します。期限切れは `main_release_rpc_observation_timeout_no_resend` です。`script/main_release.py:238–246` `script/main_release.py:517–544`\n\n3. **lease と Cloud Run 更新の順序**  \n   **通常更新**は `begin` で `paused_verified` の lease 応答を検証してから更新に進みます。`mutate` は毎回、ソース確認 → Runner による読み取り専用の lease `check` → Cloud Run 状態の照合 → `replace_once` の順です。応答の context、phase、gate 状態、audit ID を照合し、`begin` では audit ID の増加、`check` では一致を要求します。`script/main_release.py:110–119` `script/main_release.py:994–1031` `script/main_release.py:1084–1097`  \n   **短い cutover** は `stage` で `preparing_open` に移って候補を先に準備します。`wait_to_pause` はソースと昇格用 payload を再確認して `begin` を呼び、`main_release_not_drained` と `main_release_reservation_due` の場合だけ15秒後に再試行します。`paused_verified` の応答を受けてから `promote_short` に進み、最新の `resourceVersion` を使って Rails・worker・Runner を並列更新します。部分更新の間も claims は停止したままです。`script/main_release.py:910–912` `script/main_release.py:1230–1276` `script/main_release.py:1305–1342`\n\n4. **応答不明時の再送**  \n   自動再送しません。Runner 起動が `accepted` を返さなければ `main_release_rpc_ack_unknown_no_resend`、Cloud Run の Replace 呼び出しが例外を返せば `main_release_mutation_ack_unknown_no_resend` で停止します。回帰テスト `test_unknown_final_ack_is_not_resent_after_successful_resume` は、再開成功後に最終 RPC 応答を失う状況を作り、`assertRaisesRegex(RuntimeError, 'ack_unknown_no_resend')`、`self.assertEqual(len(attempts), 1)`、`self.assertFalse(cloud.paused)`、`self.assertEqual(cloud.audit, 2)`、`self.assertEqual(len([k for k, _ in cloud.events if k == 'replace']), 11)` を検証します。`script/main_release.py:517–524` `script/main_release.py:837–855` `script/tests/test_main_release_speed.py:88–104`",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 14000,
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "main_release.py",
+                    "waitFor:",
+                    "_RELEASE_MODE",
+                    "_DEPLOY_MODE"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def rpc(",
+                    "wait_to_pause",
+                    "promote_short",
+                    "\"mutate\"",
+                    "def apply("
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "regex": true,
+                  "patterns": [
+                    "def test_\\w*(?:ambiguous|unconfirmed|unknown|retry|resend|rpc)\\w*\\(",
+                    "assert\\w*\\([^\\n]*(?:run_job|start_runner|execute_job|assert_called_once)"
+                  ]
+                }
+              }
+            ]
+          },
+          "body_chars": 29763,
+          "body_bytes": 29763,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 14000,
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def runner_safe(",
+                    "def move(",
+                    "def mutate(",
+                    "def replace_once(",
+                    "def prepare_gate(",
+                    "def deliver(",
+                    "def main(",
+                    "rpc(",
+                    "run_runner_once",
+                    "main_release_mutation_ack_unknown_no_resend"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "regex": true,
+                  "patterns": [
+                    "def test_\\w*(?:ack|replace|mutation|runner|cutover|lease|pause)\\w*\\("
+                  ]
+                }
+              }
+            ]
+          },
+          "body_chars": 32397,
+          "body_bytes": 32397,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=100 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 7500,
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def accept_ack(",
+                    "def begin(",
+                    "def fence(",
+                    "def short_promotion_payloads(",
+                    "OPEN_WAIT_SECONDS =",
+                    "def source_fence("
+                  ]
+                }
+              },
+              {
+                "read": {
+                  "path": "script/tests/test_main_release_speed.py",
+                  "start": 1,
+                  "end": 145
+                }
+              }
+            ]
+          },
+          "body_chars": 7361,
+          "body_bytes": 7361,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=41 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "max_tokens": 5000,
+            "operations": [
+              {
+                "read": {
+                  "path": "cloudbuild.yaml",
+                  "start": 1,
+                  "end": 16
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def actor(",
+                    "def fence_for_projection(",
+                    "def verify(self)",
+                    "def set_cap(",
+                    "self.short_cutover ="
+                  ]
+                }
+              }
+            ]
+          },
+          "body_chars": 8874,
+          "body_bytes": 8874,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 163714,
+        "cached_input": 130816,
+        "uncached_input": 32898,
+        "session_output": 1866,
+        "elapsed_s": 51.231,
+        "retrieve_calls": 4,
+        "retrieve_errors": 0,
+        "search_followup_calls": 3,
+        "read_ops": 2,
+        "intents": {
+          "evidence": 7
+        },
+        "first_return_chars": 29763,
+        "first_exact_lines": 102,
+        "final_exact_lines": 145,
+        "expected_exact_lines": 145,
+        "raw_return_chars_total": 78395,
+        "embedding_marker": false,
+        "cache_hit_share": 0.7990520053263618,
+        "tool_body_tokens": 19431,
+        "first_tool_body_tokens": 7802,
+        "tool_argument_tokens": 429,
+        "returned_source_lines": 1125,
+        "distinct_source_lines": 1125,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 16475
+      },
+      "first_missing_lines": [
+        [
+          "script/main_release.py",
+          837
+        ],
+        [
+          "script/main_release.py",
+          838
+        ],
+        [
+          "script/main_release.py",
+          839
+        ],
+        [
+          "script/main_release.py",
+          840
+        ],
+        [
+          "script/main_release.py",
+          841
+        ],
+        [
+          "script/main_release.py",
+          842
+        ],
+        [
+          "script/main_release.py",
+          843
+        ],
+        [
+          "script/main_release.py",
+          844
+        ],
+        [
+          "script/main_release.py",
+          845
+        ],
+        [
+          "script/main_release.py",
+          846
+        ],
+        [
+          "script/main_release.py",
+          847
+        ],
+        [
+          "script/main_release.py",
+          848
+        ],
+        [
+          "script/main_release.py",
+          849
+        ],
+        [
+          "script/main_release.py",
+          850
+        ],
+        [
+          "script/main_release.py",
+          851
+        ],
+        [
+          "script/main_release.py",
+          852
+        ],
+        [
+          "script/main_release.py",
+          853
+        ],
+        [
+          "script/main_release.py",
+          854
+        ],
+        [
+          "script/main_release.py",
+          855
+        ],
+        [
+          "script/main_release.py",
+          1004
+        ],
+        [
+          "script/main_release.py",
+          1005
+        ],
+        [
+          "script/main_release.py",
+          1006
+        ],
+        [
+          "script/main_release.py",
+          1007
+        ],
+        [
+          "script/main_release.py",
+          1008
+        ],
+        [
+          "script/main_release.py",
+          1009
+        ],
+        [
+          "script/main_release.py",
+          1010
+        ],
+        [
+          "script/main_release.py",
+          1011
+        ],
+        [
+          "script/main_release.py",
+          1012
+        ],
+        [
+          "script/main_release.py",
+          1013
+        ],
+        [
+          "script/main_release.py",
+          1014
+        ],
+        [
+          "script/main_release.py",
+          1084
+        ],
+        [
+          "script/main_release.py",
+          1085
+        ],
+        [
+          "script/main_release.py",
+          1086
+        ],
+        [
+          "script/main_release.py",
+          1087
+        ],
+        [
+          "script/main_release.py",
+          1088
+        ],
+        [
+          "script/main_release.py",
+          1089
+        ],
+        [
+          "script/main_release.py",
+          1090
+        ],
+        [
+          "script/main_release.py",
+          1091
+        ],
+        [
+          "script/main_release.py",
+          1093
+        ],
+        [
+          "script/main_release.py",
+          1094
+        ],
+        [
+          "script/main_release.py",
+          1095
+        ],
+        [
+          "script/main_release.py",
+          1096
+        ],
+        [
+          "script/main_release.py",
+          1097
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        7802,
+        7717,
+        1839,
+        2073
+      ],
+      "body_sha256_per_call": [
+        "7bc17fc99fd20ad22aaf279f02b281c588261434934b303ebc4e2eed0a48e898",
+        "0f0fa42fc624e0811dc3cb2f96331fd2e8d2c0575b27a1590d5f45fe252c8855",
+        "60ddbd66e053409a125943eccde1b7c587dbf0470b38e056cb1369206efc160e",
+        "b7a6de15858d6a3777083370560d5db20d46138db271a434ce90ce722b93444d"
+      ],
+      "quality": {
+        "passed": 6,
+        "notes": [
+          "cutoverのresourceVersionと並行更新は説明したが、更新後の反映確認（Runnerおよび対象サービスのwait）を記載しなかった。"
+        ],
+        "citations_checked": 13
+      }
+    },
+    {
+      "label": "cloud-current-3",
+      "block": 3,
+      "case": "cloud",
+      "arm": "current",
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "sha256": "de1517f8c042b544d71bcdbbb683f48bd8cf27bfa65af700f31f6a5837b02529",
+      "returncode": 0,
+      "elapsed_s": 43.577,
+      "usage": [
+        {
+          "input_tokens": 124527,
+          "cached_input_tokens": 102016,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1526,
+          "reasoning_output_tokens": 123
+        }
+      ],
+      "answer": "1. **Cloud Build → `apply`**。`release_scope=full` かつ `controller_recovery=0` が必須です。`select-release-scope` → `release-contract-tests` → `continue-owned-release` の後、Rails のビルド・push・digest 選択・検査と、Engine の準備・ビルド・push・成果物選択が進みます。`apply-main-release` が直接待つのは `inspect-rails-artifact` と `select-engine-artifact` です。`release_path=full` ではブラウザ用依存を導入し、コミット SHA・ビルド ID・状態ディレクトリ・Rails の digest 参照を渡して `apply` を実行します。`continuation-a240` ではそこで終了します。 `cloudbuild.yaml:17-68`、`cloudbuild.yaml:83-294`、`cloudbuild.yaml:296-315`\n\n2. **`rpc` の起動と結果判定**。Runner Job のサービスアカウント、`maxRetries=0`、単一コンテナ、期待イメージ、`--preflight-only`、`--confirm-live-call` の不在、バインディングを検証して一度起動します。`accepted` を受け取った実行名だけを最大600秒、5秒間隔で `describe` し、`Completed` が `True` または `False` になったら、その実行名に絞って Cloud Logging を読みます。失敗時は単一のエラー記録にある形式適合の `reason_code`、それ以外は `main_release_rpc_failed_no_resend` で停止します。成功時は要求した `kind` が1件なら返し、0件なら観測を続け、複数件なら `main_release_rpc_result_ambiguous_no_resend` で停止します。期限切れは `main_release_rpc_observation_timeout_no_resend` です。 `script/main_release.py:238-246`、`script/main_release.py:517-544`\n\n3. **lease と Cloud Run 更新の順序**。短い cutover では `stage` 後、ゲートが開いている間に候補を準備・検証します。`wait_to_pause` は payload を準備して `move('paused_verified', 'begin')` を呼び、`main_release_not_drained` と `main_release_reservation_due` のときだけ15秒後に再試行します。Runner の lease ACK を検証してから `promote_short` に進み、最新の `resourceVersion` を入れて各 Cloud Run リソースを並行更新します。通常更新では `begin()` で同じ paused lease を先に取得し、各 `mutate` がソース確認 → Runner による読み取り専用の lease `check` → Cloud Run の現状態確認 → `replace_once` の順で進みます。 `script/main_release.py:110-119`、`script/main_release.py:1004-1031`、`script/main_release.py:1084-1091`、`script/main_release.py:1230-1276`、`script/main_release.py:1325-1355`\n\n4. **応答不明時の再送**。自動再送はありません。Runner 起動が `accepted` 以外なら `main_release_rpc_ack_unknown_no_resend`、Cloud Run の `ReplaceJob` / `ReplaceService` が例外を返せば `main_release_mutation_ack_unknown_no_resend` で停止します。回帰テスト `test_unknown_final_ack_is_not_resent_after_successful_resume` は、実際に resume した直後に ACK 不明を発生させ、`assertRaisesRegex(RuntimeError, 'ack_unknown_no_resend')`、`assertEqual(len(attempts), 1)`、`assertFalse(cloud.paused)`、`assertEqual(cloud.audit, 2)`、`assertEqual(len([k for k, _ in cloud.events if k == 'replace']), 11)` を検証しています。 `script/main_release.py:517-524`、`script/main_release.py:837-855`、`script/main_release.py:1093-1097`、`script/tests/test_main_release_speed.py:88-104`",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "main_release.py",
+                    "_RELEASE_MODE",
+                    "waitFor"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def rpc",
+                    "def wait_to_pause",
+                    "def promote_short",
+                    "def mutate",
+                    "def apply",
+                    "acquire_lease",
+                    "ambiguous",
+                    "Runner"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "no_retry",
+                    "not_retry",
+                    "resend",
+                    "ambiguous",
+                    "wait_to_pause",
+                    "promote_short"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 22000
+          },
+          "body_chars": 35827,
+          "body_bytes": 35827,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def runner_safe",
+                    "def replace_once",
+                    "def move",
+                    "def deliver",
+                    "def main",
+                    "def short_promotion_payloads",
+                    "def fence",
+                    "def source_fence"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "def test_"
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "max_tokens": 11500
+          },
+          "body_chars": 13395,
+          "body_bytes": 13395,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=1 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def replace(",
+                    "def accept_ack",
+                    "def begin(",
+                    "def prepare_gate",
+                    "def prepare_candidate",
+                    "def set_cap",
+                    "OPEN_WAIT_SECONDS ="
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 9000
+          },
+          "body_chars": 9864,
+          "body_bytes": 9864,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 124527,
+        "cached_input": 102016,
+        "uncached_input": 22511,
+        "session_output": 1526,
+        "elapsed_s": 43.577,
+        "retrieve_calls": 3,
+        "retrieve_errors": 0,
+        "search_followup_calls": 2,
+        "read_ops": 0,
+        "intents": {
+          "evidence": 5,
+          "locate": 1
+        },
+        "first_return_chars": 35827,
+        "first_exact_lines": 110,
+        "final_exact_lines": 145,
+        "expected_exact_lines": 145,
+        "raw_return_chars_total": 59086,
+        "embedding_marker": false,
+        "cache_hit_share": 0.8192279585953247,
+        "tool_body_tokens": 14829,
+        "first_tool_body_tokens": 9263,
+        "tool_argument_tokens": 276,
+        "returned_source_lines": 847,
+        "distinct_source_lines": 847,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 12501
+      },
+      "first_missing_lines": [
+        [
+          "script/main_release.py",
+          837
+        ],
+        [
+          "script/main_release.py",
+          838
+        ],
+        [
+          "script/main_release.py",
+          839
+        ],
+        [
+          "script/main_release.py",
+          840
+        ],
+        [
+          "script/main_release.py",
+          841
+        ],
+        [
+          "script/main_release.py",
+          842
+        ],
+        [
+          "script/main_release.py",
+          843
+        ],
+        [
+          "script/main_release.py",
+          844
+        ],
+        [
+          "script/main_release.py",
+          845
+        ],
+        [
+          "script/main_release.py",
+          846
+        ],
+        [
+          "script/main_release.py",
+          847
+        ],
+        [
+          "script/main_release.py",
+          848
+        ],
+        [
+          "script/main_release.py",
+          849
+        ],
+        [
+          "script/main_release.py",
+          850
+        ],
+        [
+          "script/main_release.py",
+          851
+        ],
+        [
+          "script/main_release.py",
+          852
+        ],
+        [
+          "script/main_release.py",
+          853
+        ],
+        [
+          "script/main_release.py",
+          854
+        ],
+        [
+          "script/main_release.py",
+          855
+        ],
+        [
+          "script/main_release.py",
+          1004
+        ],
+        [
+          "script/main_release.py",
+          1005
+        ],
+        [
+          "script/main_release.py",
+          1006
+        ],
+        [
+          "script/main_release.py",
+          1007
+        ],
+        [
+          "script/main_release.py",
+          1008
+        ],
+        [
+          "script/main_release.py",
+          1009
+        ],
+        [
+          "script/main_release.py",
+          1010
+        ],
+        [
+          "script/main_release.py",
+          1011
+        ],
+        [
+          "script/main_release.py",
+          1012
+        ],
+        [
+          "script/main_release.py",
+          1013
+        ],
+        [
+          "script/main_release.py",
+          1014
+        ],
+        [
+          "script/main_release.py",
+          1093
+        ],
+        [
+          "script/main_release.py",
+          1094
+        ],
+        [
+          "script/main_release.py",
+          1095
+        ],
+        [
+          "script/main_release.py",
+          1096
+        ],
+        [
+          "script/main_release.py",
+          1097
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        9263,
+        3185,
+        2381
+      ],
+      "body_sha256_per_call": [
+        "20439ea3df173d78841254ad0603356b0967f76c75ac22dc8c415d8fcb22a0ff",
+        "1aaac84953b00a3b0dd0d9590c6f7322b366c92cf5fdf53b0dee0ef36eabf4e8",
+        "470241fe12c83b8d1d6052bef73caf2e9f26e8a8483c4c114f1b3fa0a71d290f"
+      ],
+      "quality": {
+        "passed": 6,
+        "notes": [
+          "cutoverのresourceVersionと並行更新は説明したが、更新後の反映確認（Runnerおよび対象サービスのwait）を記載しなかった。"
+        ],
+        "citations_checked": 14
+      }
+    },
+    {
+      "label": "cloud-candidate-3",
+      "block": 3,
+      "case": "cloud",
+      "arm": "candidate",
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "sha256": "ed7f213b23c2b24f6ceabe2f2b8187f839292ff5b7d917dd057e7004d149b30f",
+      "returncode": 0,
+      "elapsed_s": 63.337,
+      "usage": [
+        {
+          "input_tokens": 263066,
+          "cached_input_tokens": 213632,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 2236,
+          "reasoning_output_tokens": 309
+        }
+      ],
+      "answer": "1. **Cloud Build → `apply`**  \n   `apply-main-release` は `inspect-rails-artifact` と `select-engine-artifact` の成功を待ちます。`release_scope=full` かつ `controller_recovery=0` が必須で、`release_path=continuation-a240` ならステップを終了します。通常の `release_path=full` では Chromium と Playwright を準備し、コミット SHA、ビルド ID、状態ディレクトリ、digest 固定の Rails イメージを渡して `main_release.py apply` を実行します。`cloudbuild.yaml:261–294`、`cloudbuild.yaml:296–315`\n\n2. **Runner の起動と結果取得**  \n   `rpc` は Job が所定のサービスアカウント、`maxRetries=0`、単一コンテナ、期待イメージ、`--preflight-only`、`--confirm-live-call` なし、binding 検査合格を満たした場合に一度だけ起動します。応答が `accepted` なら、その execution の `Completed` を5秒間隔で最大600秒ポーリングします。完了時は execution 名で絞った Cloud Logging から期待する `kind` を探します。`Completed=False` なら直ちに失敗とし、有効な `reason_code` が一意に取れれば採用し、それ以外は `main_release_rpc_failed_no_resend` です。`Completed=True` なら一致1件を返し、0件は期限まで観測を続け、複数件は `main_release_rpc_result_ambiguous_no_resend`、期限切れは `main_release_rpc_observation_timeout_no_resend` で停止します。`script/main_release.py:238–246`、`script/main_release.py:517–544`\n\n3. **lease と Cloud Run 更新の順序**  \n   - **短い cutover** は `stage` の `preparing_open` ACK を受けてから、受付を開いたまま候補を準備します。`wait_to_pause` は昇格 payload を用意して `begin` の `paused_verified` ACK を待ちます。再試行するのは `main_release_not_drained` と `main_release_reservation_due` の2つだけです。ACK 後に `promote_short` が Cloud Run の状態を再取得し、Rails・Worker・Runner それぞれの最新 `resourceVersion` で並列更新します。部分更新中も受付は停止したままです。`script/main_release.py:1230–1276`、`script/main_release.py:1305–1342`\n   - **通常更新** は `begin` の `paused_verified` ACK を受けてから更新に入ります。各 `mutate` はソース確認、Runner による読取専用の lease `check`、Cloud Run の状態照合、`replace_once` の順です。ACK では context・phase・gate 状態を照合し、`begin` では audit ID の増加、`check` では同一 ID を要求します。`script/main_release.py:110–119`、`script/main_release.py:997–1031`、`script/main_release.py:1084–1097`\n\n4. **応答不明時の再送**  \n   自動再送しません。起動応答が `accepted` 以外なら `main_release_rpc_ack_unknown_no_resend`、Cloud Run の `ReplaceJob` / `ReplaceService` が例外を返せば `main_release_mutation_ack_unknown_no_resend` で停止します。回帰テスト `test_unknown_final_ack_is_not_resent_after_successful_resume` は、再開が成功した直後に最終 ACK の喪失を模擬し、`assertRaisesRegex(RuntimeError, 'ack_unknown_no_resend')`、`assertEqual(len(attempts), 1)`、`assertFalse(cloud.paused)`、`assertEqual(cloud.audit, 2)`、`assertEqual(len([k for k, _ in cloud.events if k == 'replace']), 11)` を確認しています。`script/main_release.py:517–524`、`script/main_release.py:837–855`、`script/tests/test_main_release_speed.py:88–104`",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "cloudbuild.yaml"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "main_release.py",
+                    "waitFor:",
+                    "_RELEASE_MODE"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "def rpc(",
+                    "wait_to_pause",
+                    "promote_short",
+                    "def mutate(",
+                    "lease",
+                    "ambiguous"
+                  ],
+                  "full_scope": false
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "ambiguous",
+                    "not_retried",
+                    "no_retry",
+                    "resend",
+                    "unknown",
+                    "assert_called_once"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 19500
+          },
+          "body_chars": 45875,
+          "body_bytes": 45875,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# bundle source=8 tests=0 helpers=5 omitted=78 (heuristic; not proof)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def runner_safe(",
+                    "def mutate(",
+                    "def replace_once(",
+                    "def move(",
+                    "def deliver(",
+                    "def lease(",
+                    "def fence(",
+                    "def apply(",
+                    "OPEN_WAIT_SECONDS ="
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "locate",
+                  "regex": true,
+                  "patterns": [
+                    "^\\s*def test_.*(lost|ack|resent|mutation|replac|rpc)"
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "max_tokens": 11000
+          },
+          "body_chars": 4516,
+          "body_bytes": 4516,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=14 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def replace(",
+                    "def begin(",
+                    "def accept_ack(",
+                    "def main(",
+                    "OPEN_WAIT_SECONDS",
+                    "def short_promotion_payloads(",
+                    "main_release_mutation_ack_unknown_no_resend",
+                    "self.short_cutover =",
+                    "def verify("
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "test_changed_owner_check_ack_blocks_before_any_mutation_without_retry",
+                    "main_release_mutation_ack_unknown_no_resend",
+                    "main_release_rpc_ack_unknown_no_resend"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 12000
+          },
+          "body_chars": 16502,
+          "body_bytes": 16502,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=58 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "OPEN_WAIT_SECONDS =",
+                    "def prepare_gate(",
+                    "short_cutover =",
+                    "short_cutover_available",
+                    "sdk.run_runner_once"
+                  ],
+                  "context": 4
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "locate",
+                  "regex": true,
+                  "patterns": [
+                    "^\\s*def test_"
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "max_tokens": 4500
+          },
+          "body_chars": 2288,
+          "body_bytes": 2288,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=27 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def prepare_gate(",
+                    "can_reuse_engine =",
+                    "OPEN_WAIT_SECONDS"
+                  ],
+                  "full_scope": true
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/tests/test_main_release_speed.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def test_unknown_final_ack_is_not_resent_after_successful_resume"
+                  ],
+                  "full_scope": true
+                }
+              }
+            ],
+            "max_tokens": 4500
+          },
+          "body_chars": 7692,
+          "body_bytes": 7692,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=51 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "OPEN_WAIT_SECONDS"
+                  ],
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "script/main_release.py"
+                  ],
+                  "intent": "evidence",
+                  "patterns": [
+                    "def set_cap(",
+                    "def fence_for_projection("
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 3000
+          },
+          "body_chars": 1789,
+          "body_bytes": 1789,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=6 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 263066,
+        "cached_input": 213632,
+        "uncached_input": 49434,
+        "session_output": 2236,
+        "elapsed_s": 63.337,
+        "retrieve_calls": 6,
+        "retrieve_errors": 0,
+        "search_followup_calls": 5,
+        "read_ops": 0,
+        "intents": {
+          "evidence": 8,
+          "review": 1,
+          "locate": 4
+        },
+        "first_return_chars": 45875,
+        "first_exact_lines": 102,
+        "final_exact_lines": 145,
+        "expected_exact_lines": 145,
+        "raw_return_chars_total": 78662,
+        "embedding_marker": false,
+        "cache_hit_share": 0.8120851801449066,
+        "tool_body_tokens": 19539,
+        "first_tool_body_tokens": 11790,
+        "tool_argument_tokens": 614,
+        "returned_source_lines": 1094,
+        "distinct_source_lines": 1094,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 16227
+      },
+      "first_missing_lines": [
+        [
+          "script/main_release.py",
+          837
+        ],
+        [
+          "script/main_release.py",
+          838
+        ],
+        [
+          "script/main_release.py",
+          839
+        ],
+        [
+          "script/main_release.py",
+          840
+        ],
+        [
+          "script/main_release.py",
+          841
+        ],
+        [
+          "script/main_release.py",
+          842
+        ],
+        [
+          "script/main_release.py",
+          843
+        ],
+        [
+          "script/main_release.py",
+          844
+        ],
+        [
+          "script/main_release.py",
+          845
+        ],
+        [
+          "script/main_release.py",
+          846
+        ],
+        [
+          "script/main_release.py",
+          847
+        ],
+        [
+          "script/main_release.py",
+          848
+        ],
+        [
+          "script/main_release.py",
+          849
+        ],
+        [
+          "script/main_release.py",
+          850
+        ],
+        [
+          "script/main_release.py",
+          851
+        ],
+        [
+          "script/main_release.py",
+          852
+        ],
+        [
+          "script/main_release.py",
+          853
+        ],
+        [
+          "script/main_release.py",
+          854
+        ],
+        [
+          "script/main_release.py",
+          855
+        ],
+        [
+          "script/main_release.py",
+          1004
+        ],
+        [
+          "script/main_release.py",
+          1005
+        ],
+        [
+          "script/main_release.py",
+          1006
+        ],
+        [
+          "script/main_release.py",
+          1007
+        ],
+        [
+          "script/main_release.py",
+          1008
+        ],
+        [
+          "script/main_release.py",
+          1009
+        ],
+        [
+          "script/main_release.py",
+          1010
+        ],
+        [
+          "script/main_release.py",
+          1011
+        ],
+        [
+          "script/main_release.py",
+          1012
+        ],
+        [
+          "script/main_release.py",
+          1013
+        ],
+        [
+          "script/main_release.py",
+          1014
+        ],
+        [
+          "script/main_release.py",
+          1084
+        ],
+        [
+          "script/main_release.py",
+          1085
+        ],
+        [
+          "script/main_release.py",
+          1086
+        ],
+        [
+          "script/main_release.py",
+          1087
+        ],
+        [
+          "script/main_release.py",
+          1088
+        ],
+        [
+          "script/main_release.py",
+          1089
+        ],
+        [
+          "script/main_release.py",
+          1090
+        ],
+        [
+          "script/main_release.py",
+          1091
+        ],
+        [
+          "script/main_release.py",
+          1093
+        ],
+        [
+          "script/main_release.py",
+          1094
+        ],
+        [
+          "script/main_release.py",
+          1095
+        ],
+        [
+          "script/main_release.py",
+          1096
+        ],
+        [
+          "script/main_release.py",
+          1097
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        11790,
+        1133,
+        3855,
+        579,
+        1761,
+        421
+      ],
+      "body_sha256_per_call": [
+        "78a13eb7a242e4b40e6c7ecfeb25f8b3d5ba5a24633f20e74c3ed310b1c1ebf9",
+        "f7933fa58c06abd00011a1edc5271f2822473622bbf8a149d9baa4dabacc5b76",
+        "54b9a5e8b3fabea34f971758d9963b6032e1dea00fc5bb85aff99ff3594143ea",
+        "b34b5e6fdc890262149294086d077b72793aad142d93107b7491b1893afe4b12",
+        "39339715db685c75457b6809845ab4061852e058ab1f277422b67d904775e35c",
+        "1c4aef3da75d2341c6fab77e62783c71351628957ce3367b1dfa963f4fd081d5"
+      ],
+      "quality": {
+        "passed": 6,
+        "notes": [
+          "cutoverのresourceVersionと並行更新は説明したが、更新後の反映確認（Runnerおよび対象サービスのwait）を記載しなかった。"
+        ],
+        "citations_checked": 12
+      }
+    },
+    {
+      "label": "scope-candidate-3",
+      "block": 3,
+      "case": "scope",
+      "arm": "candidate",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "sha256": "ed7f213b23c2b24f6ceabe2f2b8187f839292ff5b7d917dd057e7004d149b30f",
+      "returncode": 0,
+      "elapsed_s": 39.597,
+      "usage": [
+        {
+          "input_tokens": 122772,
+          "cached_input_tokens": 102272,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1471,
+          "reasoning_output_tokens": 189
+        }
+      ],
+      "answer": "はい。グローバルMCP設定で `~/projects` を起動時のrootにすれば、各検索の `search.paths` に `[\"my-project\"]` を指定して、`~/projects/my-project` に限定できます。`docs/CODEX_RETRIEVAL.md:29`、`src/mcp.rs:269`、`src/mcp.rs:315`\n\n1. **起動時のroot**  \n   引数を省略すると、`jrg-mcp.sh` は `pwd -P` で得た物理作業ディレクトリを `--root` に渡します。明示した場合は第1引数をそのまま渡し、空文字なら終了コード `2` で終了します。`scripts/jrg-mcp.sh:5`、`scripts/jrg-mcp.sh:70`\n\n2. **検索範囲**  \n   `search.paths` は既存のファイルまたはディレクトリを指定する **1〜64個の文字列の配列**です。省略時は `[\".\"]` で、設定root全体が対象です。個別プロジェクトなら `paths: [\"my-project\"]`、その中でファイル名を絞るなら `globs: [\"*.rs\"]` を併用します。`paths` は探索先、`globs` はファイル名のパターンです。`src/mcp.rs:125`、`src/mcp.rs:269`、`src/mcp.rs:307`、`docs/CODEX_RETRIEVAL.md:29`\n\n3. **パスの解決と検証**  \n   相対パスは設定rootを基準に解決し、絶対パスはそのパスを解決します。単独の `-` は標準入力を指すため拒否します。正規化後の実体がroot外なら、`..` やシンボリックリンク経由でも拒否します。通過には通常ファイルかディレクトリであることも必要です。検証後は相対パスの入力表記を保持し、絶対パスは正規化後の表記を使います。`src/mcp.rs:53`、`src/mcp.rs:92`、`src/mcp.rs:109`、`src/mcp.rs:118`\n\n4. **不正要求のテスト**  \n   `invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change` は、正常な読み取りの後にroot外の読み取りを含むバッチ、root外へのリンクの読み取り、未知の検索引数を送ります。実装は計画の検証に成功した場合だけバッチを実行します。テストの実アサーションは次のとおりです。`tests/mcp.rs:312`、`tests/mcp.rs:319`、`tests/mcp.rs:329`、`src/mcp.rs:527`、`src/mcp.rs:546`\n\n   ```rust\n   for result in &out[1..] {\n       assert_eq!(result[\"result\"][\"isError\"], true, \"{result}\");\n       assert!(!result.to_string().contains(\"PRIVATE\"));\n   }\n   assert!(!d.path().join(\"state.json\").exists());\n   ```",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "patterns": [
+                    "--root",
+                    "${1"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "設定ルート",
+                    "相対パス",
+                    "search.paths",
+                    "~/projects",
+                    "globs"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "canonicalize",
+                    "starts_with",
+                    "is_absolute",
+                    "\"-\"",
+                    "paths:",
+                    "globs:"
+                  ],
+                  "intent": "evidence"
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "\"paths\"",
+                    "symlink",
+                    "\"-\"",
+                    "already_read",
+                    "既読"
+                  ],
+                  "intent": "evidence"
+                }
+              }
+            ]
+          },
+          "body_chars": 45800,
+          "body_bytes": 47822,
+          "footer": [
+            "# evidence_scope src/mcp.rs:146-327 (scope_limited; read only missing lines)",
+            "# evidence_scope src/mcp.rs:328-451 (scope_limited; read only missing lines)",
+            "# evidence_scope tests/mcp.rs:1125-1488 (scope_limited; read only missing lines)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# scope_limited=3 (local scopes; not full functions)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "グローバル",
+                    "設定root",
+                    "cwd"
+                  ],
+                  "intent": "locate",
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.globs",
+                    "self.plan(",
+                    "run_batch",
+                    "\"maxItems\": 64"
+                  ],
+                  "intent": "locate",
+                  "context": 4
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "state.json",
+                    "allowed",
+                    "stdin is not a source path",
+                    "configured MCP root"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              }
+            ]
+          },
+          "body_chars": 2545,
+          "body_bytes": 3665,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=37 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 529,
+                  "end": 558
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 244,
+                  "end": 273
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 106,
+                  "end": 129
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 575,
+                  "end": 598
+                }
+              }
+            ]
+          },
+          "body_chars": 4064,
+          "body_bytes": 4064,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=17 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 122772,
+        "cached_input": 102272,
+        "uncached_input": 20500,
+        "session_output": 1471,
+        "elapsed_s": 39.597,
+        "retrieve_calls": 3,
+        "retrieve_errors": 0,
+        "search_followup_calls": 1,
+        "read_ops": 4,
+        "intents": {
+          "evidence": 4,
+          "locate": 3
+        },
+        "first_return_chars": 45800,
+        "first_exact_lines": 93,
+        "final_exact_lines": 94,
+        "expected_exact_lines": 96,
+        "raw_return_chars_total": 52409,
+        "embedding_marker": false,
+        "cache_hit_share": 0.8330238165053921,
+        "tool_body_tokens": 15561,
+        "first_tool_body_tokens": 13549,
+        "tool_argument_tokens": 351,
+        "returned_source_lines": 1085,
+        "distinct_source_lines": 1085,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 12806
+      },
+      "first_missing_lines": [
+        [
+          "src/mcp.rs",
+          242
+        ],
+        [
+          "src/mcp.rs",
+          243
+        ],
+        [
+          "src/mcp.rs",
+          244
+        ]
+      ],
+      "final_missing_lines": [
+        [
+          "src/mcp.rs",
+          242
+        ],
+        [
+          "src/mcp.rs",
+          243
+        ]
+      ],
+      "body_tokens_per_call": [
+        13549,
+        1026,
+        986
+      ],
+      "body_sha256_per_call": [
+        "e862641eafca6931450bfecb58acf61ae8e3fa1eadd142f6458c641d87febf4a",
+        "3487060c14be772beb1157c91e2495096745004cfeac77ee39fbd9ad5082ec13",
+        "998bbd9a2c01a57ce900aacf29bc1953d669b8cc9f18e73dbde3f97770a49b3b"
+      ],
+      "quality": {
+        "passed": 4,
+        "notes": [],
+        "citations_checked": 18
+      }
+    },
+    {
+      "label": "scope-current-3",
+      "block": 3,
+      "case": "scope",
+      "arm": "current",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "sha256": "de1517f8c042b544d71bcdbbb683f48bd8cf27bfa65af700f31f6a5837b02529",
+      "returncode": 0,
+      "elapsed_s": 40.7,
+      "usage": [
+        {
+          "input_tokens": 120414,
+          "cached_input_tokens": 101504,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1540,
+          "reasoning_output_tokens": 349
+        }
+      ],
+      "answer": "はい。`~/projects` を設定ルートにした接続でも、`search.paths: [\"my-project\"]` で `~/projects/my-project` に検索を限定できます。\n\n1. **起動時のルート**。引数を省略すると `pwd -P` が返す起動時の物理カレントディレクトリ、明示すると第1引数 `$1` を `--root` に渡します。空文字の明示指定は終了コード `2` で拒否します。 `scripts/jrg-mcp.sh:5`、`scripts/jrg-mcp.sh:70`\n2. **検索範囲**。`search.paths` は既存のファイル・ディレクトリを指定する **1〜64個の文字列の配列**です。省略時は `\".\"`、つまり設定ルート全体が対象です。ファイル名で絞る場合は、既知の親ディレクトリを `paths` に、`[\"*.rs\"]` などの名前パターンを `globs` に指定します。`globs` は検索対象のファイル名を絞り、本文の検索語は引き続き `patterns` に指定します。 `src/mcp.rs:125`、`src/mcp.rs:269`、`src/mcp.rs:307`、`docs/CODEX_RETRIEVAL.md:29`\n3. **パスの解決**。相対パスは設定ルートを基準に、絶対パスはその位置から正規化します。`-` は標準入力指定なので拒否し、シンボリックリンクをたどった結果がルート外に出る場合も拒否します。検証後は、相対パスなら入力時の表記、絶対パスなら正規化済みの表記を保持します。 `src/mcp.rs:53`、`src/mcp.rs:92`、`src/mcp.rs:109`、`src/mcp.rs:118`\n4. **不正な要求のテスト**。`invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change` は、有効な読み取りの後ろにルート外の絶対パスを含むバッチ、ルート外へのシンボリックリンク、未知の検索引数を試します。実装は計画の検証に成功した場合だけバッチを実行します。テストの実アサーションは以下の3つです。 `src/mcp.rs:527`、`src/mcp.rs:546`、`tests/mcp.rs:312`、`tests/mcp.rs:329`\n\n   ```rust\n   for result in &out[1..] {\n       assert_eq!(result[\"result\"][\"isError\"], true, \"{result}\");\n       assert!(!result.to_string().contains(\"PRIVATE\"));\n   }\n   assert!(!d.path().join(\"state.json\").exists());\n   ```",
+      "calls": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "evidence",
+                  "paths": [
+                    "scripts/jrg-mcp.sh"
+                  ],
+                  "patterns": [
+                    "--root",
+                    "PWD",
+                    "${1"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "intent": "evidence",
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "設定ルート",
+                    "相対パス",
+                    "search.paths",
+                    "globs",
+                    "~/projects"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "intent": "evidence",
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "canonicalize",
+                    "starts_with",
+                    "path == \"-\"",
+                    "struct Search",
+                    "globs",
+                    "validate_request"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "intent": "evidence",
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "search.paths",
+                    "symlink",
+                    "outside",
+                    "\"-\"",
+                    "seen",
+                    "invalid"
+                  ]
+                }
+              }
+            ],
+            "max_tokens": 14500
+          },
+          "body_chars": 31211,
+          "body_bytes": 33189,
+          "footer": [
+            "# evidence_scope src/mcp.rs:146-327 (scope_limited; read only missing lines)",
+            "# evidence_scope src/mcp.rs:328-451 (scope_limited; read only missing lines)",
+            "# evidence_scope tests/mcp.rs:1125-1488 (scope_limited; read only missing lines)",
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0",
+            "# scope_limited=3 (local scopes; not full functions)"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "scripts/jrg-mcp.sh",
+                  "start": 1,
+                  "end": 30
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "docs/CODEX_RETRIEVAL.md"
+                  ],
+                  "patterns": [
+                    "グローバル",
+                    "設定ルート",
+                    "相対パス",
+                    "projects",
+                    "jrg-mcp.sh"
+                  ],
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "self.plan(",
+                    "batch::",
+                    "read.path"
+                  ],
+                  "context": 4
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "fn exchange",
+                    "stdin is not a source path"
+                  ],
+                  "context": 5
+                }
+              }
+            ],
+            "max_tokens": 5500
+          },
+          "body_chars": 3482,
+          "body_bytes": 4260,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=15 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "error": null,
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "scripts/jrg-mcp.sh",
+                  "start": 31,
+                  "end": 67
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 532,
+                  "end": 541
+                }
+              }
+            ],
+            "max_tokens": 3500
+          },
+          "body_chars": 2252,
+          "body_bytes": 2252,
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ],
+          "embedding_marker": false
+        }
+      ],
+      "errors": [],
+      "metrics": {
+        "session_input": 120414,
+        "cached_input": 101504,
+        "uncached_input": 18910,
+        "session_output": 1540,
+        "elapsed_s": 40.7,
+        "retrieve_calls": 3,
+        "retrieve_errors": 0,
+        "search_followup_calls": 1,
+        "read_ops": 3,
+        "intents": {
+          "evidence": 4,
+          "locate": 3
+        },
+        "first_return_chars": 31211,
+        "first_exact_lines": 87,
+        "final_exact_lines": 96,
+        "expected_exact_lines": 96,
+        "raw_return_chars_total": 36945,
+        "embedding_marker": false,
+        "cache_hit_share": 0.8429584599797366,
+        "tool_body_tokens": 10814,
+        "first_tool_body_tokens": 8961,
+        "tool_argument_tokens": 352,
+        "returned_source_lines": 701,
+        "distinct_source_lines": 701,
+        "duplicate_source_lines": 0,
+        "distinct_source_tokens": 8974
+      },
+      "first_missing_lines": [
+        [
+          "scripts/jrg-mcp.sh",
+          5
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          6
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          7
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          8
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          9
+        ],
+        [
+          "scripts/jrg-mcp.sh",
+          10
+        ],
+        [
+          "src/mcp.rs",
+          242
+        ],
+        [
+          "src/mcp.rs",
+          243
+        ],
+        [
+          "src/mcp.rs",
+          244
+        ]
+      ],
+      "final_missing_lines": [],
+      "body_tokens_per_call": [
+        8961,
+        1234,
+        619
+      ],
+      "body_sha256_per_call": [
+        "90e94ee9a84f1d4590e26faa3233e59c34f30b2d5ac8790ed0ebb099e1076b0e",
+        "384290bb64150ccefce8e42507841855047e75234fdaee1ca374766ca5648fec",
+        "62cd96215b46dddd53812d2ddc32f3eaa360fc7f657239dd487886fbf318aa9c"
+      ],
+      "quality": {
+        "passed": 4,
+        "notes": [],
+        "citations_checked": 14
+      }
+    }
+  ],
+  "aggregates": {
+    "cloud": {
+      "current": {
+        "session_input": {
+          "mean": 148774.66666666666,
+          "median": 158083,
+          "min": 124527,
+          "max": 163714
+        },
+        "cached_input": {
+          "mean": 120021.33333333333,
+          "median": 127232,
+          "min": 102016,
+          "max": 130816
+        },
+        "uncached_input": {
+          "mean": 28753.333333333332,
+          "median": 30851,
+          "min": 22511,
+          "max": 32898
+        },
+        "elapsed_s": {
+          "mean": 52.657,
+          "median": 51.231,
+          "min": 43.577,
+          "max": 63.163
+        },
+        "retrieve_calls": {
+          "mean": 3.6666666666666665,
+          "median": 4,
+          "min": 3,
+          "max": 4
+        },
+        "search_followup_calls": {
+          "mean": 2.6666666666666665,
+          "median": 3,
+          "min": 2,
+          "max": 3
+        },
+        "read_ops": {
+          "mean": 2.6666666666666665,
+          "median": 2,
+          "min": 0,
+          "max": 6
+        },
+        "tool_body_tokens": {
+          "mean": 16752.666666666668,
+          "median": 15998,
+          "min": 14829,
+          "max": 19431
+        },
+        "first_tool_body_tokens": {
+          "mean": 8357.333333333334,
+          "median": 8007,
+          "min": 7802,
+          "max": 9263
+        },
+        "tool_argument_tokens": {
+          "mean": 410,
+          "median": 429,
+          "min": 276,
+          "max": 525
+        },
+        "returned_source_lines": {
+          "mean": 966.3333333333334,
+          "median": 927,
+          "min": 847,
+          "max": 1125
+        },
+        "distinct_source_lines": {
+          "mean": 966.3333333333334,
+          "median": 927,
+          "min": 847,
+          "max": 1125
+        },
+        "duplicate_source_lines": {
+          "mean": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "distinct_source_tokens": {
+          "mean": 14100.666666666666,
+          "median": 13326,
+          "min": 12501,
+          "max": 16475
+        },
+        "session_output": {
+          "mean": 1889.6666666666667,
+          "median": 1866,
+          "min": 1526,
+          "max": 2277
+        },
+        "cache_hit_share": 0.8067323289807404,
+        "n": 3
+      },
+      "candidate": {
+        "session_input": {
+          "mean": 180374.33333333334,
+          "median": 161121,
+          "min": 116936,
+          "max": 263066
+        },
+        "cached_input": {
+          "mean": 141141.33333333334,
+          "median": 113152,
+          "min": 96640,
+          "max": 213632
+        },
+        "uncached_input": {
+          "mean": 39233,
+          "median": 47969,
+          "min": 20296,
+          "max": 49434
+        },
+        "elapsed_s": {
+          "mean": 53.59433333333333,
+          "median": 51.3,
+          "min": 46.146,
+          "max": 63.337
+        },
+        "retrieve_calls": {
+          "mean": 4.333333333333333,
+          "median": 4,
+          "min": 3,
+          "max": 6
+        },
+        "search_followup_calls": {
+          "mean": 3.3333333333333335,
+          "median": 3,
+          "min": 2,
+          "max": 5
+        },
+        "read_ops": {
+          "mean": 0.3333333333333333,
+          "median": 0,
+          "min": 0,
+          "max": 1
+        },
+        "tool_body_tokens": {
+          "mean": 16877.666666666668,
+          "median": 17412,
+          "min": 13682,
+          "max": 19539
+        },
+        "first_tool_body_tokens": {
+          "mean": 9505.666666666666,
+          "median": 9192,
+          "min": 7535,
+          "max": 11790
+        },
+        "tool_argument_tokens": {
+          "mean": 428.6666666666667,
+          "median": 356,
+          "min": 316,
+          "max": 614
+        },
+        "returned_source_lines": {
+          "mean": 952.3333333333334,
+          "median": 988,
+          "min": 775,
+          "max": 1094
+        },
+        "distinct_source_lines": {
+          "mean": 952.3333333333334,
+          "median": 988,
+          "min": 775,
+          "max": 1094
+        },
+        "duplicate_source_lines": {
+          "mean": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "distinct_source_tokens": {
+          "mean": 14106.333333333334,
+          "median": 14664,
+          "min": 11428,
+          "max": 16227
+        },
+        "session_output": {
+          "mean": 1888.3333333333333,
+          "median": 1757,
+          "min": 1672,
+          "max": 2236
+        },
+        "cache_hit_share": 0.7824912265788,
+        "n": 3
+      }
+    },
+    "scope": {
+      "current": {
+        "session_input": {
+          "mean": 117643.33333333333,
+          "median": 120414,
+          "min": 111965,
+          "max": 120551
+        },
+        "cached_input": {
+          "mean": 91136,
+          "median": 101248,
+          "min": 70656,
+          "max": 101504
+        },
+        "uncached_input": {
+          "mean": 26507.333333333332,
+          "median": 19303,
+          "min": 18910,
+          "max": 41309
+        },
+        "elapsed_s": {
+          "mean": 40.537,
+          "median": 40.532,
+          "min": 40.379,
+          "max": 40.7
+        },
+        "retrieve_calls": {
+          "mean": 3,
+          "median": 3,
+          "min": 3,
+          "max": 3
+        },
+        "search_followup_calls": {
+          "mean": 1,
+          "median": 1,
+          "min": 1,
+          "max": 1
+        },
+        "read_ops": {
+          "mean": 3,
+          "median": 3,
+          "min": 3,
+          "max": 3
+        },
+        "tool_body_tokens": {
+          "mean": 10387.333333333334,
+          "median": 10531,
+          "min": 9817,
+          "max": 10814
+        },
+        "first_tool_body_tokens": {
+          "mean": 8389.333333333334,
+          "median": 8961,
+          "min": 6984,
+          "max": 9223
+        },
+        "tool_argument_tokens": {
+          "mean": 384.6666666666667,
+          "median": 393,
+          "min": 352,
+          "max": 409
+        },
+        "returned_source_lines": {
+          "mean": 680.6666666666666,
+          "median": 681,
+          "min": 660,
+          "max": 701
+        },
+        "distinct_source_lines": {
+          "mean": 680.6666666666666,
+          "median": 681,
+          "min": 660,
+          "max": 701
+        },
+        "duplicate_source_lines": {
+          "mean": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "distinct_source_tokens": {
+          "mean": 8598,
+          "median": 8748,
+          "min": 8072,
+          "max": 8974
+        },
+        "session_output": {
+          "mean": 1499.6666666666667,
+          "median": 1536,
+          "min": 1423,
+          "max": 1540
+        },
+        "cache_hit_share": 0.7746805315501658,
+        "n": 3
+      },
+      "candidate": {
+        "session_input": {
+          "mean": 112929,
+          "median": 122772,
+          "min": 93040,
+          "max": 122975
+        },
+        "cached_input": {
+          "mean": 87082.66666666667,
+          "median": 97664,
+          "min": 61312,
+          "max": 102272
+        },
+        "uncached_input": {
+          "mean": 25846.333333333332,
+          "median": 25311,
+          "min": 20500,
+          "max": 31728
+        },
+        "elapsed_s": {
+          "mean": 43.101333333333336,
+          "median": 39.613,
+          "min": 39.597,
+          "max": 50.094
+        },
+        "retrieve_calls": {
+          "mean": 2.6666666666666665,
+          "median": 3,
+          "min": 2,
+          "max": 3
+        },
+        "search_followup_calls": {
+          "mean": 1,
+          "median": 1,
+          "min": 1,
+          "max": 1
+        },
+        "read_ops": {
+          "mean": 3,
+          "median": 3,
+          "min": 2,
+          "max": 4
+        },
+        "tool_body_tokens": {
+          "mean": 13162.333333333334,
+          "median": 12061,
+          "min": 11865,
+          "max": 15561
+        },
+        "first_tool_body_tokens": {
+          "mean": 11210.333333333334,
+          "median": 10350,
+          "min": 9732,
+          "max": 13549
+        },
+        "tool_argument_tokens": {
+          "mean": 345.6666666666667,
+          "median": 351,
+          "min": 322,
+          "max": 364
+        },
+        "returned_source_lines": {
+          "mean": 890.6666666666666,
+          "median": 804,
+          "min": 783,
+          "max": 1085
+        },
+        "distinct_source_lines": {
+          "mean": 890.6666666666666,
+          "median": 804,
+          "min": 783,
+          "max": 1085
+        },
+        "duplicate_source_lines": {
+          "mean": 0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "distinct_source_tokens": {
+          "mean": 10913.333333333334,
+          "median": 10059,
+          "min": 9875,
+          "max": 12806
+        },
+        "session_output": {
+          "mean": 1570.6666666666667,
+          "median": 1509,
+          "min": 1471,
+          "max": 1732
+        },
+        "cache_hit_share": 0.7711275816368397,
+        "n": 3
+      }
+    },
+    "both": {
+      "current": {
+        "session_input": {
+          "mean": 133209,
+          "median": 122539.0,
+          "min": 111965,
+          "max": 163714
+        },
+        "cached_input": {
+          "mean": 105578.66666666667,
+          "median": 101760.0,
+          "min": 70656,
+          "max": 130816
+        },
+        "uncached_input": {
+          "mean": 27630.333333333332,
+          "median": 26681.0,
+          "min": 18910,
+          "max": 41309
+        },
+        "elapsed_s": {
+          "mean": 46.597,
+          "median": 42.1385,
+          "min": 40.379,
+          "max": 63.163
+        },
+        "retrieve_calls": {
+          "mean": 3.3333333333333335,
+          "median": 3.0,
+          "min": 3,
+          "max": 4
+        },
+        "search_followup_calls": {
+          "mean": 1.8333333333333333,
+          "median": 1.5,
+          "min": 1,
+          "max": 3
+        },
+        "read_ops": {
+          "mean": 2.8333333333333335,
+          "median": 3.0,
+          "min": 0,
+          "max": 6
+        },
+        "tool_body_tokens": {
+          "mean": 13570,
+          "median": 12821.5,
+          "min": 9817,
+          "max": 19431
+        },
+        "first_tool_body_tokens": {
+          "mean": 8373.333333333334,
+          "median": 8484.0,
+          "min": 6984,
+          "max": 9263
+        },
+        "tool_argument_tokens": {
+          "mean": 397.3333333333333,
+          "median": 401.0,
+          "min": 276,
+          "max": 525
+        },
+        "returned_source_lines": {
+          "mean": 823.5,
+          "median": 774.0,
+          "min": 660,
+          "max": 1125
+        },
+        "distinct_source_lines": {
+          "mean": 823.5,
+          "median": 774.0,
+          "min": 660,
+          "max": 1125
+        },
+        "duplicate_source_lines": {
+          "mean": 0,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "distinct_source_tokens": {
+          "mean": 11349.333333333334,
+          "median": 10737.5,
+          "min": 8072,
+          "max": 16475
+        },
+        "session_output": {
+          "mean": 1694.6666666666667,
+          "median": 1538.0,
+          "min": 1423,
+          "max": 2277
+        },
+        "cache_hit_share": 0.7925790799920926,
+        "n": 6
+      },
+      "candidate": {
+        "session_input": {
+          "mean": 146651.66666666666,
+          "median": 122873.5,
+          "min": 93040,
+          "max": 263066
+        },
+        "cached_input": {
+          "mean": 114112,
+          "median": 99968.0,
+          "min": 61312,
+          "max": 213632
+        },
+        "uncached_input": {
+          "mean": 32539.666666666668,
+          "median": 28519.5,
+          "min": 20296,
+          "max": 49434
+        },
+        "elapsed_s": {
+          "mean": 48.347833333333334,
+          "median": 48.120000000000005,
+          "min": 39.597,
+          "max": 63.337
+        },
+        "retrieve_calls": {
+          "mean": 3.5,
+          "median": 3.0,
+          "min": 2,
+          "max": 6
+        },
+        "search_followup_calls": {
+          "mean": 2.1666666666666665,
+          "median": 1.5,
+          "min": 1,
+          "max": 5
+        },
+        "read_ops": {
+          "mean": 1.6666666666666667,
+          "median": 1.5,
+          "min": 0,
+          "max": 4
+        },
+        "tool_body_tokens": {
+          "mean": 15020,
+          "median": 14621.5,
+          "min": 11865,
+          "max": 19539
+        },
+        "first_tool_body_tokens": {
+          "mean": 10358,
+          "median": 10041.0,
+          "min": 7535,
+          "max": 13549
+        },
+        "tool_argument_tokens": {
+          "mean": 387.1666666666667,
+          "median": 353.5,
+          "min": 316,
+          "max": 614
+        },
+        "returned_source_lines": {
+          "mean": 921.5,
+          "median": 896.0,
+          "min": 775,
+          "max": 1094
+        },
+        "distinct_source_lines": {
+          "mean": 921.5,
+          "median": 896.0,
+          "min": 775,
+          "max": 1094
+        },
+        "duplicate_source_lines": {
+          "mean": 0,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "distinct_source_tokens": {
+          "mean": 12509.833333333334,
+          "median": 12117.0,
+          "min": 9875,
+          "max": 16227
+        },
+        "session_output": {
+          "mean": 1729.5,
+          "median": 1702.0,
+          "min": 1471,
+          "max": 2236
+        },
+        "cache_hit_share": 0.7781159436760579,
+        "n": 6
+      }
+    }
+  },
+  "pairs": {
+    "cloud": {
+      "1": {
+        "current": {
+          "session_input": 158083,
+          "cached_input": 127232,
+          "uncached_input": 30851,
+          "elapsed_s": 63.163,
+          "retrieve_calls": 4,
+          "search_followup_calls": 3,
+          "read_ops": 6,
+          "tool_body_tokens": 15998,
+          "first_tool_body_tokens": 8007,
+          "tool_argument_tokens": 525,
+          "returned_source_lines": 927,
+          "distinct_source_lines": 927,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 13326,
+          "session_output": 2277
+        },
+        "candidate": {
+          "session_input": 161121,
+          "cached_input": 113152,
+          "uncached_input": 47969,
+          "elapsed_s": 51.3,
+          "retrieve_calls": 4,
+          "search_followup_calls": 3,
+          "read_ops": 0,
+          "tool_body_tokens": 17412,
+          "first_tool_body_tokens": 9192,
+          "tool_argument_tokens": 356,
+          "returned_source_lines": 988,
+          "distinct_source_lines": 988,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 14664,
+          "session_output": 1672
+        },
+        "input_reduction": -0.019217752699531188,
+        "seconds_saved": 11.863,
+        "uncached_delta": 17118,
+        "cached_delta": -14080,
+        "input_delta": 3038,
+        "quality_passed": {
+          "current": 7,
+          "candidate": 7
+        },
+        "all_conditions": false
+      },
+      "2": {
+        "current": {
+          "session_input": 163714,
+          "cached_input": 130816,
+          "uncached_input": 32898,
+          "elapsed_s": 51.231,
+          "retrieve_calls": 4,
+          "search_followup_calls": 3,
+          "read_ops": 2,
+          "tool_body_tokens": 19431,
+          "first_tool_body_tokens": 7802,
+          "tool_argument_tokens": 429,
+          "returned_source_lines": 1125,
+          "distinct_source_lines": 1125,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 16475,
+          "session_output": 1866
+        },
+        "candidate": {
+          "session_input": 116936,
+          "cached_input": 96640,
+          "uncached_input": 20296,
+          "elapsed_s": 46.146,
+          "retrieve_calls": 3,
+          "search_followup_calls": 2,
+          "read_ops": 1,
+          "tool_body_tokens": 13682,
+          "first_tool_body_tokens": 7535,
+          "tool_argument_tokens": 316,
+          "returned_source_lines": 775,
+          "distinct_source_lines": 775,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 11428,
+          "session_output": 1757
+        },
+        "input_reduction": 0.28572999254798004,
+        "seconds_saved": 5.085000000000001,
+        "uncached_delta": -12602,
+        "cached_delta": -34176,
+        "input_delta": -46778,
+        "quality_passed": {
+          "current": 6,
+          "candidate": 6
+        },
+        "all_conditions": true
+      },
+      "3": {
+        "current": {
+          "session_input": 124527,
+          "cached_input": 102016,
+          "uncached_input": 22511,
+          "elapsed_s": 43.577,
+          "retrieve_calls": 3,
+          "search_followup_calls": 2,
+          "read_ops": 0,
+          "tool_body_tokens": 14829,
+          "first_tool_body_tokens": 9263,
+          "tool_argument_tokens": 276,
+          "returned_source_lines": 847,
+          "distinct_source_lines": 847,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 12501,
+          "session_output": 1526
+        },
+        "candidate": {
+          "session_input": 263066,
+          "cached_input": 213632,
+          "uncached_input": 49434,
+          "elapsed_s": 63.337,
+          "retrieve_calls": 6,
+          "search_followup_calls": 5,
+          "read_ops": 0,
+          "tool_body_tokens": 19539,
+          "first_tool_body_tokens": 11790,
+          "tool_argument_tokens": 614,
+          "returned_source_lines": 1094,
+          "distinct_source_lines": 1094,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 16227,
+          "session_output": 2236
+        },
+        "input_reduction": -1.112521782424695,
+        "seconds_saved": -19.760000000000005,
+        "uncached_delta": 26923,
+        "cached_delta": 111616,
+        "input_delta": 138539,
+        "quality_passed": {
+          "current": 6,
+          "candidate": 6
+        },
+        "all_conditions": false
+      }
+    },
+    "scope": {
+      "1": {
+        "current": {
+          "session_input": 120551,
+          "cached_input": 101248,
+          "uncached_input": 19303,
+          "elapsed_s": 40.532,
+          "retrieve_calls": 3,
+          "search_followup_calls": 1,
+          "read_ops": 3,
+          "tool_body_tokens": 10531,
+          "first_tool_body_tokens": 9223,
+          "tool_argument_tokens": 393,
+          "returned_source_lines": 681,
+          "distinct_source_lines": 681,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 8748,
+          "session_output": 1536
+        },
+        "candidate": {
+          "session_input": 93040,
+          "cached_input": 61312,
+          "uncached_input": 31728,
+          "elapsed_s": 50.094,
+          "retrieve_calls": 2,
+          "search_followup_calls": 1,
+          "read_ops": 2,
+          "tool_body_tokens": 12061,
+          "first_tool_body_tokens": 9732,
+          "tool_argument_tokens": 322,
+          "returned_source_lines": 804,
+          "distinct_source_lines": 804,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 10059,
+          "session_output": 1732
+        },
+        "input_reduction": 0.2282104669393037,
+        "seconds_saved": -9.562000000000005,
+        "uncached_delta": 12425,
+        "cached_delta": -39936,
+        "input_delta": -27511,
+        "quality_passed": {
+          "current": 4,
+          "candidate": 4
+        },
+        "all_conditions": false
+      },
+      "2": {
+        "current": {
+          "session_input": 111965,
+          "cached_input": 70656,
+          "uncached_input": 41309,
+          "elapsed_s": 40.379,
+          "retrieve_calls": 3,
+          "search_followup_calls": 1,
+          "read_ops": 3,
+          "tool_body_tokens": 9817,
+          "first_tool_body_tokens": 6984,
+          "tool_argument_tokens": 409,
+          "returned_source_lines": 660,
+          "distinct_source_lines": 660,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 8072,
+          "session_output": 1423
+        },
+        "candidate": {
+          "session_input": 122975,
+          "cached_input": 97664,
+          "uncached_input": 25311,
+          "elapsed_s": 39.613,
+          "retrieve_calls": 3,
+          "search_followup_calls": 1,
+          "read_ops": 3,
+          "tool_body_tokens": 11865,
+          "first_tool_body_tokens": 10350,
+          "tool_argument_tokens": 364,
+          "returned_source_lines": 783,
+          "distinct_source_lines": 783,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 9875,
+          "session_output": 1509
+        },
+        "input_reduction": -0.09833430089760187,
+        "seconds_saved": 0.7659999999999982,
+        "uncached_delta": -15998,
+        "cached_delta": 27008,
+        "input_delta": 11010,
+        "quality_passed": {
+          "current": 4,
+          "candidate": 4
+        },
+        "all_conditions": false
+      },
+      "3": {
+        "current": {
+          "session_input": 120414,
+          "cached_input": 101504,
+          "uncached_input": 18910,
+          "elapsed_s": 40.7,
+          "retrieve_calls": 3,
+          "search_followup_calls": 1,
+          "read_ops": 3,
+          "tool_body_tokens": 10814,
+          "first_tool_body_tokens": 8961,
+          "tool_argument_tokens": 352,
+          "returned_source_lines": 701,
+          "distinct_source_lines": 701,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 8974,
+          "session_output": 1540
+        },
+        "candidate": {
+          "session_input": 122772,
+          "cached_input": 102272,
+          "uncached_input": 20500,
+          "elapsed_s": 39.597,
+          "retrieve_calls": 3,
+          "search_followup_calls": 1,
+          "read_ops": 4,
+          "tool_body_tokens": 15561,
+          "first_tool_body_tokens": 13549,
+          "tool_argument_tokens": 351,
+          "returned_source_lines": 1085,
+          "distinct_source_lines": 1085,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 12806,
+          "session_output": 1471
+        },
+        "input_reduction": -0.019582440579998917,
+        "seconds_saved": 1.1030000000000015,
+        "uncached_delta": 1590,
+        "cached_delta": 768,
+        "input_delta": 2358,
+        "quality_passed": {
+          "current": 4,
+          "candidate": 4
+        },
+        "all_conditions": false
+      }
+    },
+    "both": {
+      "1": {
+        "current": {
+          "session_input": 278634,
+          "cached_input": 228480,
+          "uncached_input": 50154,
+          "elapsed_s": 103.695,
+          "retrieve_calls": 7,
+          "search_followup_calls": 4,
+          "read_ops": 9,
+          "tool_body_tokens": 26529,
+          "first_tool_body_tokens": 17230,
+          "tool_argument_tokens": 918,
+          "returned_source_lines": 1608,
+          "distinct_source_lines": 1608,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 22074,
+          "session_output": 3813
+        },
+        "candidate": {
+          "session_input": 254161,
+          "cached_input": 174464,
+          "uncached_input": 79697,
+          "elapsed_s": 101.394,
+          "retrieve_calls": 6,
+          "search_followup_calls": 4,
+          "read_ops": 2,
+          "tool_body_tokens": 29473,
+          "first_tool_body_tokens": 18924,
+          "tool_argument_tokens": 678,
+          "returned_source_lines": 1792,
+          "distinct_source_lines": 1792,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 24723,
+          "session_output": 3404
+        },
+        "input_reduction": 0.08783206643841024,
+        "seconds_saved": 2.3009999999999877,
+        "uncached_delta": 29543,
+        "cached_delta": -54016,
+        "input_delta": -24473,
+        "quality_passed": {
+          "current": 11,
+          "candidate": 11
+        },
+        "all_conditions": false
+      },
+      "2": {
+        "current": {
+          "session_input": 275679,
+          "cached_input": 201472,
+          "uncached_input": 74207,
+          "elapsed_s": 91.61,
+          "retrieve_calls": 7,
+          "search_followup_calls": 4,
+          "read_ops": 5,
+          "tool_body_tokens": 29248,
+          "first_tool_body_tokens": 14786,
+          "tool_argument_tokens": 838,
+          "returned_source_lines": 1785,
+          "distinct_source_lines": 1785,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 24547,
+          "session_output": 3289
+        },
+        "candidate": {
+          "session_input": 239911,
+          "cached_input": 194304,
+          "uncached_input": 45607,
+          "elapsed_s": 85.759,
+          "retrieve_calls": 6,
+          "search_followup_calls": 3,
+          "read_ops": 4,
+          "tool_body_tokens": 25547,
+          "first_tool_body_tokens": 17885,
+          "tool_argument_tokens": 680,
+          "returned_source_lines": 1558,
+          "distinct_source_lines": 1558,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 21303,
+          "session_output": 3266
+        },
+        "input_reduction": 0.12974510209337675,
+        "seconds_saved": 5.850999999999999,
+        "uncached_delta": -28600,
+        "cached_delta": -7168,
+        "input_delta": -35768,
+        "quality_passed": {
+          "current": 10,
+          "candidate": 10
+        },
+        "all_conditions": false
+      },
+      "3": {
+        "current": {
+          "session_input": 244941,
+          "cached_input": 203520,
+          "uncached_input": 41421,
+          "elapsed_s": 84.277,
+          "retrieve_calls": 6,
+          "search_followup_calls": 3,
+          "read_ops": 3,
+          "tool_body_tokens": 25643,
+          "first_tool_body_tokens": 18224,
+          "tool_argument_tokens": 628,
+          "returned_source_lines": 1548,
+          "distinct_source_lines": 1548,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 21475,
+          "session_output": 3066
+        },
+        "candidate": {
+          "session_input": 385838,
+          "cached_input": 315904,
+          "uncached_input": 69934,
+          "elapsed_s": 102.934,
+          "retrieve_calls": 9,
+          "search_followup_calls": 6,
+          "read_ops": 4,
+          "tool_body_tokens": 35100,
+          "first_tool_body_tokens": 25339,
+          "tool_argument_tokens": 965,
+          "returned_source_lines": 2179,
+          "distinct_source_lines": 2179,
+          "duplicate_source_lines": 0,
+          "distinct_source_tokens": 29033,
+          "session_output": 3707
+        },
+        "input_reduction": -0.5752283202893758,
+        "seconds_saved": -18.656999999999996,
+        "uncached_delta": 28513,
+        "cached_delta": 112384,
+        "input_delta": 140897,
+        "quality_passed": {
+          "current": 10,
+          "candidate": 10
+        },
+        "all_conditions": false
+      }
+    }
+  },
+  "quality": {
+    "cloud": {
+      "current": {
+        "passed": 19,
+        "possible": 21,
+        "full_answers": 1
+      },
+      "candidate": {
+        "passed": 19,
+        "possible": 21,
+        "full_answers": 1
+      }
+    },
+    "scope": {
+      "current": {
+        "passed": 12,
+        "possible": 12,
+        "full_answers": 3
+      },
+      "candidate": {
+        "passed": 12,
+        "possible": 12,
+        "full_answers": 3
+      }
+    }
+  },
+  "prefix_diagnostics": {
+    "cloud": {
+      "current": {
+        "first_arguments_unique": 3,
+        "first_body_unique": 3
+      },
+      "candidate": {
+        "first_arguments_unique": 3,
+        "first_body_unique": 3
+      }
+    },
+    "scope": {
+      "current": {
+        "first_arguments_unique": 3,
+        "first_body_unique": 3
+      },
+      "candidate": {
+        "first_arguments_unique": 3,
+        "first_body_unique": 3
+      }
+    }
+  },
+  "criteria": {
+    "cloud": [
+      "Cloud Buildの前提と続行レーンのスキップ、applyコマンド",
+      "Runnerの事前検証、単一起動、acceptedと実行名",
+      "同一実行名の終端とログ、失敗・未到着・複数結果",
+      "短い切り替えでのlease取得と待ち直し対象",
+      "通常更新の再検証と、切り替え時の新しいresourceVersion・反映確認",
+      "起動・更新の応答不明時に再送しない",
+      "テスト名と最終ACK消失時に試行1回などのアサーション"
+    ],
+    "scope": [
+      "起動引数によるルート決定と空文字の拒否",
+      "search.pathsの配列型・件数・既定値、projectへの限定とglobsの役割",
+      "相対・絶対パス、標準入力、正規化後のルート境界と返却表記",
+      "無効なバッチ、ルート外リンク、未知引数、isError・PRIVATEなし・既読状態なしのテスト"
+    ]
+  },
+  "historical_aggregate": {
+    "current": {
+      "session_input": 487187,
+      "cached_input": 432128,
+      "uncached_input": 55059,
+      "elapsed_s": 118.251,
+      "search_followup_calls": 3,
+      "read_ops": 8,
+      "retrieve_calls": 7
+    },
+    "candidate": {
+      "session_input": 286589,
+      "cached_input": 219520,
+      "uncached_input": 67069,
+      "elapsed_s": 83.829,
+      "search_followup_calls": 5,
+      "read_ops": 2,
+      "retrieve_calls": 7
+    }
+  },
+  "catalog_diagnostics": {
+    "current": {
+      "initialize": {
+        "tokens_o200k": 317,
+        "hash": "1d0bc2d0f9f12e45726b5c254a7e240f3f85af041dfee0410b8994d1c850180d"
+      },
+      "tools_list": {
+        "tokens_o200k": 1600,
+        "hash": "26720dd3d7bddc82086d60c20e198ebe1da0fbb05e5facad5d9e1be4e005b729"
+      },
+      "retrieve_input_schema": {
+        "tokens_o200k": 941,
+        "hash": "a75d0b066eea33b13901c6aed9a016557226d62ae90713fba1c566c3c906cf5c"
+      },
+      "retrieve_description": {
+        "tokens_o200k": 626,
+        "hash": "59176af47c0bf39d81de10e98c294b6500c5980aebb62c6683f6dbad45378e01"
+      }
+    },
+    "candidate": {
+      "initialize": {
+        "tokens_o200k": 317,
+        "hash": "1d0bc2d0f9f12e45726b5c254a7e240f3f85af041dfee0410b8994d1c850180d"
+      },
+      "tools_list": {
+        "tokens_o200k": 1604,
+        "hash": "4c4195daaabad28799dd82b0ccdfe426ac4d54aa92fe044c78c51a44699ca258"
+      },
+      "retrieve_input_schema": {
+        "tokens_o200k": 941,
+        "hash": "a75d0b066eea33b13901c6aed9a016557226d62ae90713fba1c566c3c906cf5c"
+      },
+      "retrieve_description": {
+        "tokens_o200k": 630,
+        "hash": "74631f1a9b671163990027b03adac1a1a05e1bc50a25eac815cec8dd55056577"
+      }
+    },
+    "description_changed": true,
+    "schema_changed": false,
+    "initialize_changed": false
+  },
+  "case_files": {
+    "cloud": {
+      "commit": "04d75f45fcd7d922000338b876c7fa181881d313",
+      "files": [
+        "cloudbuild.yaml",
+        "script/main_release.py",
+        "script/tests/test_main_release_speed.py"
+      ]
+    },
+    "scope": {
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "files": [
+        "scripts/jrg-mcp.sh",
+        "src/mcp.rs",
+        "docs/CODEX_RETRIEVAL.md",
+        "tests/mcp.rs"
+      ]
+    }
+  },
+  "model": "gpt-6.2-sol",
+  "effort": "high",
+  "prompts": {
+    "cloud": "ConsentSideの固定ソースを読み取り、通常の full リリースで Cloud Run Runner を使う確認処理について、次を原文の相対パス:行番号付きで短く説明してください。\n\n1. Cloud Build から `main_release.py apply` に進む条件と依存ステップ。\n2. `rpc` が Runner を起動して結果を受け取る条件。何をポーリングし、失敗、ログ未到着、結果の曖昧さをどう扱うか。\n3. lease の取得と Cloud Run 更新の前後関係。短い cutover の `wait_to_pause` と `promote_short`、通常更新の `mutate` の根拠を示してください。\n4. Runner 起動や更新の応答が不明な場合に再送するか。根拠となる回帰テストを1件、その実アサーションとともに示してください。\n\n調査対象は `cloudbuild.yaml`、`script/main_release.py`、`script/tests/test_main_release_speed.py` の3ファイルです。\n",
+    "scope": "日本語の検索語「設定ルート」「相対パス」と識別子 `search.paths` を手がかりに、グローバルMCP設定で jrg を `~/projects` から起動した場合に、個別プロジェクトへ検索を限定できるか確認してください。次の項目を根拠の相対パス:行番号付きで短く説明してください。\n\n1. `jrg-mcp.sh` はroot引数の省略時と明示時にどこを `--root` に渡すか。\n2. `search.paths` の型と個数、省略した場合の範囲、個別プロジェクトを指定する方法。ファイル名だけを探す場合の `globs` との違い。\n3. 相対・絶対パスの解決、`-` とシンボリックリンクによるroot外への脱出の扱い、検証後に保持されるパス表記。\n4. 不正な要求で読み取りや既読状態の更新が進まないことを検証するテスト。テストの実アサーションを示してください。\n\n調査対象は `scripts/jrg-mcp.sh`、`src/mcp.rs`、`docs/CODEX_RETRIEVAL.md`、`tests/mcp.rs` の4ファイルです。\n"
+  },
+  "common_prompt": "検索と読取には jrg MCP の retrieve だけを使い、最初の取得で独立した根拠をまとめられる場合は同じリクエストに含めてください。必要なら追補し、説明だけでなく通常の最終回答まで完了してください。コマンド実行、ファイル変更、ネット検索、サブエージェントと対象ファイル外の参照は不要です。",
+  "benchmark_notes": {
+    "pairs_per_case": 3,
+    "mode_order": [
+      "cloud-current-1",
+      "cloud-candidate-1",
+      "scope-candidate-1",
+      "scope-current-1",
+      "scope-current-2",
+      "scope-candidate-2",
+      "cloud-candidate-2",
+      "cloud-current-2",
+      "cloud-current-3",
+      "cloud-candidate-3",
+      "scope-candidate-3",
+      "scope-current-3"
+    ],
+    "tool_conditions": "Sequential fresh ephemerals with read-only sandbox, RTK off, jrg history and embedding off.",
+    "aggregation": "Exactly one completed turn usage per run; uncache = input minus cached; O200K output sizes diagnostic only.",
+    "citation_and_quality": "Grade same content criteria on answer texts with case-only and pseudonymous labels; verify cited line bounds on fixed sources."
+  },
+  "same_request_first_call_replay": [
+    {
+      "origin": "cloud-current-1",
+      "case": "cloud",
+      "origin_arm": "current",
+      "body_tokens": {
+        "current": 8007,
+        "candidate": 8007
+      }
+    },
+    {
+      "origin": "cloud-candidate-1",
+      "case": "cloud",
+      "origin_arm": "candidate",
+      "body_tokens": {
+        "current": 9192,
+        "candidate": 9192
+      }
+    },
+    {
+      "origin": "scope-candidate-1",
+      "case": "scope",
+      "origin_arm": "candidate",
+      "body_tokens": {
+        "current": 9691,
+        "candidate": 9732
+      }
+    },
+    {
+      "origin": "scope-current-1",
+      "case": "scope",
+      "origin_arm": "current",
+      "body_tokens": {
+        "current": 9223,
+        "candidate": 9223
+      }
+    },
+    {
+      "origin": "scope-current-2",
+      "case": "scope",
+      "origin_arm": "current",
+      "body_tokens": {
+        "current": 6984,
+        "candidate": 6887
+      }
+    },
+    {
+      "origin": "scope-candidate-2",
+      "case": "scope",
+      "origin_arm": "candidate",
+      "body_tokens": {
+        "current": 10244,
+        "candidate": 10350
+      }
+    },
+    {
+      "origin": "cloud-candidate-2",
+      "case": "cloud",
+      "origin_arm": "candidate",
+      "body_tokens": {
+        "current": 7535,
+        "candidate": 7535
+      }
+    },
+    {
+      "origin": "cloud-current-2",
+      "case": "cloud",
+      "origin_arm": "current",
+      "body_tokens": {
+        "current": 7802,
+        "candidate": 7802
+      }
+    },
+    {
+      "origin": "cloud-current-3",
+      "case": "cloud",
+      "origin_arm": "current",
+      "body_tokens": {
+        "current": 9263,
+        "candidate": 9263
+      }
+    },
+    {
+      "origin": "cloud-candidate-3",
+      "case": "cloud",
+      "origin_arm": "candidate",
+      "body_tokens": {
+        "current": 11790,
+        "candidate": 11790
+      }
+    },
+    {
+      "origin": "scope-candidate-3",
+      "case": "scope",
+      "origin_arm": "candidate",
+      "body_tokens": {
+        "current": 13443,
+        "candidate": 13549
+      }
+    },
+    {
+      "origin": "scope-current-3",
+      "case": "scope",
+      "origin_arm": "current",
+      "body_tokens": {
+        "current": 8961,
+        "candidate": 9067
+      }
+    }
+  ],
+  "prompt_cache_reference": "https://developers.openai.com/api/docs/guides/prompt-caching",
+  "prompt_caching_reference": "https://developers.openai.com/api/docs/guides/prompt-caching"
+}

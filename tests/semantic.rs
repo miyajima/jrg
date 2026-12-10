@@ -48,6 +48,7 @@ mod unix {
                 .read_line(&mut req)
                 .unwrap();
             let req: serde_json::Value = serde_json::from_str(&req).unwrap();
+            assert_eq!(req["query"], "vehicle safety before departure");
             assert!(
                 req["files"]
                     .as_array()
@@ -67,6 +68,8 @@ mod unix {
                 "review",
                 "--rank-query",
                 "vehicle engine",
+                "--semantic-query",
+                "vehicle safety before departure",
                 "vehicle",
                 ".",
             ])
@@ -94,19 +97,61 @@ mod unix {
         assert!(out.status.success(), "{text}");
     }
     #[test]
-    fn unavailable_embedding_server_reports_lexical_fallback_and_preserves_code() {
+    fn exact_definitions_only_skip_embedding_when_every_symbol_is_resolved() {
+        let d = TempDir::new().unwrap();
+        fs::write(
+            d.path().join("a.rs"),
+            "fn exact() { nearby(); }\nfn nearby() {}\n",
+        )
+        .unwrap();
+        let run = |patterns: &[&str]| {
+            let out = Command::new(env!("CARGO_BIN_EXE_jrg"))
+                .current_dir(d.path())
+                .env("JRG_EMBEDDING_SOCKET", d.path().join("not-started"))
+                .args(["--smart", "--intent", "review", "--semantic-query", "resolve nearby behavior"])
+                .args(patterns)
+                .arg("a.rs")
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{:?}", out.status);
+            String::from_utf8(out.stdout).unwrap()
+        };
+        let exact = run(&["-e", "exact", "-e", "nearby"]);
+        assert!(
+            exact.contains("embedding skipped") && !exact.contains("embedding fallback"),
+            "{exact}"
+        );
+        assert!(
+            exact.contains("fn exact()") && exact.contains("fn nearby()"),
+            "{exact}"
+        );
+        let missing = run(&["-e", "exact", "-e", "unresolved"]);
+        assert!(
+            missing.contains("embedding fallback") && !missing.contains("embedding skipped"),
+            "{missing}"
+        );
+        assert!(missing.contains("fn exact()"), "{missing}");
+    }
+    #[test]
+    fn review_only_contacts_embedding_for_an_explicit_semantic_query() {
         let d = TempDir::new().unwrap();
         fs::write(d.path().join("a.rs"), "fn car() { target(); }\n").unwrap();
-        let out = Command::new(env!("CARGO_BIN_EXE_jrg"))
-            .current_dir(d.path())
-            .env("JRG_EMBEDDING_SOCKET", d.path().join("missing"))
-            .args(["--smart", "--intent", "review", "target", "a.rs"])
-            .output()
-            .unwrap();
-        let text = String::from_utf8_lossy(&out.stdout);
-        assert!(out.status.success(), "{text}");
-        assert!(text.contains("target()"));
-        assert!(text.contains("embedding fallback"), "{text}");
+        let run = |args: &[&str]| {
+            let out = Command::new(env!("CARGO_BIN_EXE_jrg"))
+                .current_dir(d.path())
+                .env("JRG_EMBEDDING_SOCKET", d.path().join("missing"))
+                .args(["--smart", "--intent", "review", "--rank-query", "target behavior"])
+                .args(args)
+                .args(["target", "a.rs"])
+                .output()
+                .unwrap();
+            let text = String::from_utf8(out.stdout).unwrap();
+            assert!(out.status.success() && text.contains("target()"), "{text}");
+            text
+        };
+        assert!(!run(&[]).contains("embedding"));
+        let explicit = run(&["--semantic-query", "describe the chosen target"]);
+        assert!(explicit.contains("embedding fallback"), "{explicit}");
     }
 }
 #[test]

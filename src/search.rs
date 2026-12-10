@@ -3,7 +3,7 @@ use crate::{
     normalize::{self, Options},
 };
 use encoding_rs::{EUC_JP, SHIFT_JIS};
-use regex::{Regex, RegexBuilder};
+use regex::{Regex, RegexBuilder, RegexSet, RegexSetBuilder};
 use std::{
     collections::VecDeque,
     fs::File,
@@ -22,29 +22,53 @@ pub struct Matcher {
     options: Options,
 }
 
+fn expressions(patterns: &[String], args: &Args) -> (Options, bool, Vec<String>) {
+    let options = Options {
+        nfkc: !args.regex && !args.no_normalize,
+        kana: !args.regex && !args.no_normalize && !args.no_kana,
+    };
+    let normalized: Vec<_> = patterns
+        .iter()
+        .map(|p| normalize::normalize(p, options))
+        .collect();
+    let insensitive = args.ignore_case
+        || (args.smart_case && !normalized.iter().any(|p| p.chars().any(char::is_uppercase)));
+    let expressions = normalized
+        .into_iter()
+        .map(|p| {
+            if args.regex {
+                format!("(?:{p})")
+            } else {
+                regex::escape(&p)
+            }
+        })
+        .collect();
+    (options, insensitive, expressions)
+}
+
+pub(crate) struct PatternSet {
+    regex: RegexSet,
+    options: Options,
+}
+
+impl PatternSet {
+    pub(crate) fn new(patterns: &[String], args: &Args) -> Result<Self, regex::Error> {
+        let (options, insensitive, expressions) = expressions(patterns, args);
+        let regex = RegexSetBuilder::new(expressions)
+            .case_insensitive(insensitive)
+            .build()?;
+        Ok(Self { regex, options })
+    }
+
+    pub(crate) fn matches(&self, line: &str) -> regex::SetMatches {
+        self.regex.matches(&normalize::normalize(line, self.options))
+    }
+}
+
 impl Matcher {
     pub fn new(patterns: &[String], args: &Args) -> Result<Self, regex::Error> {
-        let options = Options {
-            nfkc: !args.regex && !args.no_normalize,
-            kana: !args.regex && !args.no_normalize && !args.no_kana,
-        };
-        let patterns: Vec<_> = patterns
-            .iter()
-            .map(|p| normalize::normalize(p, options))
-            .collect();
-        let insensitive = args.ignore_case
-            || (args.smart_case && !patterns.iter().any(|p| p.chars().any(char::is_uppercase)));
-        let joined = patterns
-            .iter()
-            .map(|p| {
-                if args.regex {
-                    format!("(?:{p})")
-                } else {
-                    regex::escape(p)
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("|");
+        let (options, insensitive, expressions) = expressions(patterns, args);
+        let joined = expressions.join("|");
         let regex = RegexBuilder::new(&joined)
             .case_insensitive(insensitive)
             .build()?;

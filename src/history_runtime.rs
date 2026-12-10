@@ -105,7 +105,14 @@ impl Runtime {
                 }
                 true
             });
-            let embedding_configured = std::env::var_os("JRG_EMBEDDING_SOCKET").is_some();
+            let embedding_requested = args.semantic_query.is_some()
+                || operations.as_ref().is_some_and(|plan| {
+                    plan["operations"].as_array().is_some_and(|ops| {
+                        ops.iter().any(|op| op["search"]["semantic_query"].is_string())
+                    })
+                });
+            let embedding_configured =
+                embedding_requested && std::env::var_os("JRG_EMBEDDING_SOCKET").is_some();
             let mut conditions = json!({
                 "policy":"history-score-v1", "syntax":"ast-grep-0.45.1-anchor-v1",
                 "cwd":cwd.strip_prefix(&repo.root).unwrap_or(&cwd).to_string_lossy(),
@@ -131,6 +138,9 @@ impl Runtime {
                 "discovery_limit":args.discovery_limit,"block_context":args.block_context,
             });
             let embedding_model = std::env::var("JRG_EMBEDDING_MODEL");
+            if let Some(query) = &args.semantic_query {
+                conditions["semantic_query"] = query.clone().into();
+            }
             if let (true, Ok(model)) = (embedding_configured, embedding_model) {
                 conditions["embedding_model"] = model.into();
             }
@@ -214,6 +224,9 @@ impl Runtime {
                             "engine":args.engine.to_possible_value().unwrap().get_name(),"globs":args.globs,
                             "context":[args.context,args.before_context,args.after_context],"block_context":args.block_context,
                             "scope":args.explain_scope.to_possible_value().unwrap().get_name(),"max_count":args.max_count});
+                            if let Some(query) = args.semantic_query {
+                                value["semantic_query"] = query.into();
+                            }
                         }
                     } else if key == "paths" {
                         if let Some(array) = value.as_array_mut() {

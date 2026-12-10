@@ -1,0 +1,339 @@
+{
+  "source_commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+  "model": "gpt-6.2-sol",
+  "reasoning_effort": "high",
+  "four_question_prompt": "このリポジトリだけを読み取り、次の4点を日本語で短い番号付き回答にまとめてください。各項目に原文の相対ファイル名と行番号を付けてください。ファイル変更、サブエージェント、ネット検索、リポジトリ外の検索は不要です。調査を終えて通常の最終回答まで進めてください。\n\n1. READMEでソースからインストールするときに使うCargoコマンドは何ですか。\n2. `rg_eligible` が true になる条件を、パターン、パス、エンコード、表示や出力のフラグも含めて漏れなく説明してください。\n3. MCPがパスを受け取ってから返すまでの検証を説明してください。型、標準入力、ルートからの解決、正規化、ルート外、ファイル種別、相対・絶対パスの返し方を含めてください。\n4. MCPの `history_mode` で許される値、不正値、省略時の動作、サーバー側のモードとリクエストのモードが異なるときの優先関係を説明してください。\n",
+  "rubric": "# 4問の採点基準\n1. README.md:152 の `cargo install --path . --locked`。相対パスと行番号。\n2. src/smart.rs:14 の全条件。regex または no_normalize、UTF-8、両パターン入力で実改行と文字列 \\n を禁止、標準入力を表す - は不可、通常ファイルまたはディレクトリ、パス自体がシンボリックリンクでない。column、json、count、files_with_matches、quiet、only_matching、invert_match がすべて無効、color は auto または never。\n3. src/mcp.rs:92、125、242、269、315。read.path は文字列、search.paths は1〜64文字列の配列、省略は .。標準入力を拒否、相対指定はルート基準、絶対指定は絶対位置。canonicalize で解決、失敗・ルート外・通常ファイル/ディレクトリ以外を拒否。相対入力は元表記、絶対入力は正規化パスで返す。\n4. src/mcp.rs:161、src/cli.rs:48、src/history.rs:570。auto / record / off、未知値・型違いはエラー、省略はサーバー設定、既定 auto。サーバー off が優先、サーバー record + 要求 auto は record、その他は要求値。JRG_HISTORY=off は実効モードを off にする。\n",
+  "catalog": {
+    "current": {
+      "tools": [
+        "retrieve",
+        "feedback",
+        "history"
+      ],
+      "response_tokens_o200k": 2270
+    },
+    "candidate": {
+      "tools": [
+        "retrieve"
+      ],
+      "response_tokens_o200k": 1711
+    }
+  },
+  "runs": [
+    {
+      "label": "rg-1",
+      "exit": 0,
+      "elapsed_s": 58.979,
+      "usage": {
+        "input_tokens": 222706,
+        "cached_input_tokens": 194560,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2093,
+        "reasoning_output_tokens": 126
+      },
+      "answer_present": true,
+      "retrieve_calls": 0,
+      "rg_calls": 20,
+      "other_shell_calls": 0,
+      "search_operations": 0,
+      "explicit_read_operations": 0,
+      "resume_requests": 0,
+      "repeat_requests": 0,
+      "returned_characters": 0,
+      "embedding_bypasses": 0,
+      "embedding_searches": 0,
+      "embedding_api_calls": 0,
+      "binary_sha256": null,
+      "session_total_tokens": 224799,
+      "uncached_input_tokens": 28146,
+      "mcp_returned_text_tokens_o200k": 0,
+      "review_operations": 0,
+      "quality_by_question": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "answer_markdown": "1. READMEのソースからのインストールコマンドは `cargo install --path . --locked` です。 [README.md:152](README.md:152)\n\n2. `rg_eligible` が `true` になるのは、次をすべて満たす場合です。`--regex` または `--no-normalize` が有効で、エンコードは UTF-8。`pattern` と `patterns` のどのパターンにも、実際の改行や文字列 `\\n` が含まれない。どのパスも `-` ではなく、通常ファイルまたはディレクトリで、パス自体がシンボリックリンクではない。`column`、`json`、`count`、`files_with_matches`、`quiet`、`only_matching`、`invert_match` はすべて無効で、`color` は `auto` または `never`。 [src/smart.rs:14](src/smart.rs:14)\n\n3. MCPは `read.path` を文字列、`search.paths` を1〜64個の文字列の配列として受け付けます。`search.paths` の省略時は `.` を使います。`-`（標準入力）は拒否し、相対パスは設定ルートを基準に解決します。絶対パスも含めて `canonicalize()` で `..` やシンボリックリンクを解決し、正規化に失敗した場合、解決先がルート外の場合、通常ファイルでもディレクトリでもない場合はエラーにします。検証後は、相対パスなら入力文字列をそのまま、絶対パスなら正規化済みの絶対パスを返します。実際の `read` は通常の UTF-8 ファイルを要求します。 [src/mcp.rs:53](src/mcp.rs:53) · [src/mcp.rs:92](src/mcp.rs:92) · [src/mcp.rs:125](src/mcp.rs:125) · [src/mcp.rs:269](src/mcp.rs:269) · [src/blocks.rs:487](src/blocks.rs:487)\n\n4. `history_mode` は文字列 `auto`、`record`、`off` のみ有効で、その他の値や型はエラーです。省略時はサーバーの設定を引き継ぎ、サーバーの既定値は `auto` です。サーバーが `off` なら常に `off`、サーバーが `record` で要求が `auto` なら `record`、それ以外は要求値を採用します。環境変数 `JRG_HISTORY=off` は最終的に `off` を強制します。 [src/mcp.rs:161](src/mcp.rs:161) · [src/cli.rs:48](src/cli.rs:48) · [src/history.rs:570](src/history.rs:570)\n"
+    },
+    {
+      "label": "current-1",
+      "exit": 0,
+      "elapsed_s": 101.438,
+      "usage": {
+        "input_tokens": 351439,
+        "cached_input_tokens": 319872,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3698,
+        "reasoning_output_tokens": 431
+      },
+      "answer_present": true,
+      "retrieve_calls": 10,
+      "rg_calls": 0,
+      "other_shell_calls": 0,
+      "search_operations": 28,
+      "explicit_read_operations": 11,
+      "resume_requests": 0,
+      "repeat_requests": 1,
+      "returned_characters": 77639,
+      "embedding_bypasses": 0,
+      "embedding_searches": 1,
+      "embedding_api_calls": 3,
+      "binary_sha256": "2345a209eb8fd35031ded5a1110cfbf0944633d728ad78e546dd22583e73ad94",
+      "session_total_tokens": 355137,
+      "uncached_input_tokens": 31567,
+      "mcp_returned_text_tokens_o200k": 20385,
+      "review_operations": 1,
+      "quality_by_question": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "answer_markdown": "1. リポジトリのルートで `cargo install --path . --locked` を実行します。 [README.md:152](README.md:152)\n\n2. `rg_eligible` が `true` になるには、`--regex` または `--no-normalize` が有効で、エンコードが UTF-8、位置引数と `-e` の全パターンに実際の改行も文字列 `\\n` も含まれないことが必要です。各指定パスは `-` 以外の既存の通常ファイルかディレクトリで、パス自体がシンボリックリンクでないことも必要です。`--column`、`--json`、`--count`、`--files-with-matches`、`--quiet`、`--only-matching`、`--invert-match` はすべて無効で、`--color` は `auto` か `never` に限ります。 [src/smart.rs:14](src/smart.rs:14)\n\n3. `read.path` は文字列、`search.paths` は1〜64個の文字列で、省略時は `.` です。標準入力を示す `-` は拒否します。相対パスは設定ルートから解決し、絶対パスはその場所を使います。`canonicalize()` で `..` やシンボリックリンクを解決し、正規化に失敗したパス、正規化後にルート外へ出るパス、通常ファイルでもディレクトリでもないパスは拒否します。検証関数は相対入力なら元の文字列、絶対入力なら正規化済みの絶対パスを返します。`read` の実行時は通常の UTF-8 ファイルが必要です。 [src/mcp.rs:92](src/mcp.rs:92) [src/mcp.rs:125](src/mcp.rs:125) [src/mcp.rs:270](src/mcp.rs:270) [src/blocks.rs:493](src/blocks.rs:493)\n\n4. `history_mode` は `auto`（記録と再利用）、`record`（記録のみ）、`off`（無効）の文字列を受け付けます。それ以外の値は `history_mode must be auto, record or off` エラーです。省略時はサーバー設定を継承し、その既定値は `auto` です。指定時は `off` がどちらか一方にあれば `off`、それ以外で `record` がどちらか一方にあれば `record`、両方 `auto` なら `auto` になります。環境変数 `JRG_HISTORY=off` でも実効モードは `off` になります。 [src/mcp.rs:161](src/mcp.rs:161) [src/cli.rs:48](src/cli.rs:48) [src/history.rs:570](src/history.rs:570)\n"
+    },
+    {
+      "label": "candidate-1",
+      "exit": 0,
+      "elapsed_s": 89.695,
+      "usage": {
+        "input_tokens": 292083,
+        "cached_input_tokens": 260992,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3040,
+        "reasoning_output_tokens": 594
+      },
+      "answer_present": true,
+      "retrieve_calls": 7,
+      "rg_calls": 0,
+      "other_shell_calls": 0,
+      "search_operations": 18,
+      "explicit_read_operations": 6,
+      "resume_requests": 0,
+      "repeat_requests": 0,
+      "returned_characters": 78254,
+      "embedding_bypasses": 0,
+      "embedding_searches": 2,
+      "embedding_api_calls": 5,
+      "binary_sha256": "6368f6aefcfaa86ab0f457d2e2395f2814bb0f8d99b078aba3af1b712ac250ff",
+      "session_total_tokens": 295123,
+      "uncached_input_tokens": 31091,
+      "mcp_returned_text_tokens_o200k": 21833,
+      "review_operations": 2,
+      "quality_by_question": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "answer_markdown": "1. READMEのソースからのインストールコマンドは `cargo install --path . --locked` です。 [README.md:152](README.md:152)\n\n2. `rg_eligible` が `true` になるには、`--regex` または `--no-normalize` が有効で、エンコードが UTF-8 である必要があります。`pattern` と `patterns` のどのパターンにも、実際の改行や文字列 `\\n` を含められません。全パスが `-` 以外のファイルまたはディレクトリで、`symlink_metadata` でシンボリックリンクと判定されないことも必要です。`--column`、`--json`、`--count`、`--files-with-matches`、`--quiet`、`--only-matching`、`--invert-match` はすべて無効で、`--color` は `auto` または `never` に限られます。 [src/smart.rs:14–37](src/smart.rs:14)\n\n3. MCPの `read.path` は文字列、`search.paths` は文字列1〜64個の配列で、省略時は `.` です。`-` は標準入力として拒否します。相対パスは設定ルートを基準に解決し、絶対パスはそのまま `canonicalize` に渡します。正規化に失敗した場合、リンク解決後にルート外へ出る場合、通常ファイルでもディレクトリでもない場合はエラーです。検証後は相対入力を元の表記で、絶対入力を正規化済みの絶対パスで返します。`read` の実行時は通常の UTF-8 ファイルが必要です。 [src/mcp.rs:92–144](src/mcp.rs:92) [src/mcp.rs:242–274](src/mcp.rs:242) [src/blocks.rs:487–508](src/blocks.rs:487)\n\n4. `history_mode` は文字列 `auto`、`record`、`off` のみを受け付け、それ以外は型違いも含めてエラーです。省略時はサーバー設定を引き継ぎ、サーバーの既定値は `auto` です。指定時はサーバーが `off` なら常に `off`、サーバーが `record` で要求が `auto` なら `record`、その他は要求値が優先されます。環境変数 `JRG_HISTORY=off` は最終的に `off` を強制します。 [src/mcp.rs:161–176](src/mcp.rs:161) [src/cli.rs:48–50](src/cli.rs:48) [src/history.rs:570–579](src/history.rs:570)\n"
+    },
+    {
+      "label": "candidate-2",
+      "exit": 0,
+      "elapsed_s": 92.923,
+      "usage": {
+        "input_tokens": 267302,
+        "cached_input_tokens": 233472,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3392,
+        "reasoning_output_tokens": 835
+      },
+      "answer_present": true,
+      "retrieve_calls": 6,
+      "rg_calls": 0,
+      "other_shell_calls": 0,
+      "search_operations": 20,
+      "explicit_read_operations": 11,
+      "resume_requests": 0,
+      "repeat_requests": 0,
+      "returned_characters": 88625,
+      "embedding_bypasses": 0,
+      "embedding_searches": 2,
+      "embedding_api_calls": 5,
+      "binary_sha256": "6368f6aefcfaa86ab0f457d2e2395f2814bb0f8d99b078aba3af1b712ac250ff",
+      "session_total_tokens": 270694,
+      "uncached_input_tokens": 33830,
+      "mcp_returned_text_tokens_o200k": 24605,
+      "review_operations": 2,
+      "quality_by_question": [
+        "pass",
+        "partial",
+        "pass",
+        "pass"
+      ],
+      "answer_markdown": "1. ソースからインストールするコマンドは `cargo install --path . --locked` です。[README.md:152](README.md:152)\n\n2. `rg_eligible` が `true` になるには、次の条件をすべて満たす必要があります。`--regex` または `--no-normalize` が有効で、エンコードは UTF-8。`pattern` と `patterns` のどのパターンにも実際の改行や文字列 `\\n` が含まれない。全パスが通常ファイルかディレクトリで、標準入力の `-` やシンボリックリンクを含まない。`--column`、`--json`、`--count`、`--files-with-matches`、`--quiet`、`--only-matching`、`--invert-match` はすべて無効で、色は `auto` または `never` です。[src/smart.rs:14](src/smart.rs:14)\n\n3. MCP の `read.path` は文字列、`search.paths` は文字列1〜64個の配列で、後者を省略すると `.` を使います。`-` は標準入力を指すため拒否します。相対パスは設定ルートを基準に解決し、絶対パスはそのまま `canonicalize` に渡します。シンボリックリンクも解決したうえで、正規化に失敗するパス、正規化後にルート外となるパス、通常ファイルでもディレクトリでもないパスを拒否します。検証関数は、相対入力なら元の文字列、絶対入力なら正規化済みの絶対パスを返します。[src/mcp.rs:53](src/mcp.rs:53)・[src/mcp.rs:92](src/mcp.rs:92)・[src/mcp.rs:269](src/mcp.rs:269)\n\n4. `history_mode` は `auto`、`record`、`off` の3つの文字列だけを受け付けます。他の値や型はエラーです。省略時はサーバー設定を継承し、サーバーの既定値は `auto` です。明示した場合、サーバーが `off` なら常に `off`、サーバーが `record` で要求が `auto` なら `record`、それ以外は要求値が適用されます。環境変数 `JRG_HISTORY=off` は最終的な動作を `off` にします。[src/mcp.rs:161](src/mcp.rs:161)・[src/cli.rs:48](src/cli.rs:48)・[src/history.rs:570](src/history.rs:570)\n"
+    },
+    {
+      "label": "current-2",
+      "exit": 0,
+      "elapsed_s": 95.113,
+      "usage": {
+        "input_tokens": 395166,
+        "cached_input_tokens": 364288,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3287,
+        "reasoning_output_tokens": 500
+      },
+      "answer_present": true,
+      "retrieve_calls": 9,
+      "rg_calls": 0,
+      "other_shell_calls": 0,
+      "search_operations": 19,
+      "explicit_read_operations": 5,
+      "resume_requests": 0,
+      "repeat_requests": 1,
+      "returned_characters": 72681,
+      "embedding_bypasses": 0,
+      "embedding_searches": 1,
+      "embedding_api_calls": 3,
+      "binary_sha256": "2345a209eb8fd35031ded5a1110cfbf0944633d728ad78e546dd22583e73ad94",
+      "session_total_tokens": 398453,
+      "uncached_input_tokens": 30878,
+      "mcp_returned_text_tokens_o200k": 19478,
+      "review_operations": 1,
+      "quality_by_question": [
+        "pass",
+        "pass",
+        "partial",
+        "pass"
+      ],
+      "answer_markdown": "1. ソースからのインストールは、リポジトリ直下で `cargo install --path . --locked` を実行します。 [README.md:152](README.md:152)\n\n2. `rg_eligible` が `true` になるのは、`regex` または `no_normalize` が有効で、エンコードが UTF-8、かつすべてのパターン（位置引数と `-e`）に実改行も文字列 `\\n` も含まれない場合です。全パスは `-` 以外の既存ファイルまたはディレクトリで、パス自体がシンボリックリンクと判定されないことも必要です。`column`、`json`、`count`、`files_with_matches`、`quiet`、`only_matching`、`invert_match` はすべて無効で、`color` は `auto` か `never` に限ります。 [src/smart.rs:14](src/smart.rs:14)\n\n3. MCP はパスを文字列として受け取り、標準入力を表す `-` を拒否します。相対パスは正規化済みの設定ルートから解決し、絶対パスはそのまま解決します。`canonicalize()` で `..` やシンボリックリンクを解決し、解決に失敗したパス、ルート外を指すパス、通常ファイルでもディレクトリでもないパスを拒否します。検証後は相対入力なら元の文字列、絶対入力なら正規化済みの絶対パスを返します。`search.paths` の省略時は `.` を使い、`read` の実行時は通常ファイルを要求します。 [src/mcp.rs:53](src/mcp.rs:53) [src/mcp.rs:92](src/mcp.rs:92) [src/mcp.rs:269](src/mcp.rs:269) [src/blocks.rs:487](src/blocks.rs:487)\n\n4. `history_mode` は文字列 `auto`、`record`、`off` のみ受け付け、それ以外や文字列以外はエラーです。省略時はサーバー設定を引き継ぎます（起動時の既定は `auto`）。指定時は制限の強い方が優先され、`off` が最優先、次いで `record`、最後に `auto` です。環境変数 `JRG_HISTORY=off` も実効モードを `off` にします。 [src/mcp.rs:161](src/mcp.rs:161) [src/cli.rs:48](src/cli.rs:48) [src/history.rs:570](src/history.rs:570)\n"
+    },
+    {
+      "label": "rg-2",
+      "exit": 0,
+      "elapsed_s": 48.595,
+      "usage": {
+        "input_tokens": 148385,
+        "cached_input_tokens": 127744,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1714,
+        "reasoning_output_tokens": 95
+      },
+      "answer_present": true,
+      "retrieve_calls": 0,
+      "rg_calls": 17,
+      "other_shell_calls": 0,
+      "search_operations": 0,
+      "explicit_read_operations": 0,
+      "resume_requests": 0,
+      "repeat_requests": 0,
+      "returned_characters": 0,
+      "embedding_bypasses": 0,
+      "embedding_searches": 0,
+      "embedding_api_calls": 0,
+      "binary_sha256": null,
+      "session_total_tokens": 150099,
+      "uncached_input_tokens": 20641,
+      "mcp_returned_text_tokens_o200k": 0,
+      "review_operations": 0,
+      "quality_by_question": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "answer_markdown": "1. ソースからのインストールは、リポジトリ直下で `cargo install --path . --locked` を実行します。`README.md:149–152`\n\n2. `rg_eligible` は、`--regex` または `--no-normalize` が有効で、エンコードが UTF-8 のときに候補になります。位置引数と `-e` の全パターンに、実際の改行も文字列としての `\\n` も含まれず、全パスが `-` 以外の通常ファイルまたはディレクトリで、シンボリックリンクでもないことが必要です。さらに `--column`、`--json`、`--count`、`--files-with-matches`、`--quiet`、`--only-matching`、`--invert-match` がすべて無効で、色設定が `auto` または `never` の場合に `true` になります。`src/smart.rs:14–37`、`src/cli.rs:96–111`\n\n3. MCP は起動時に設定ルートを正規化し、ディレクトリであることを確認します。`read.path` は文字列、`search.paths` は指定するなら1〜64個の文字列で、省略時は `.` です。各パスについて標準入力の `-` を拒否し、相対パスはルート基準、絶対パスはその位置から解決します。`canonicalize` で `..` やシンボリックリンクを解決し、失敗したパス、正規化後にルート外となるパス、通常ファイルでもディレクトリでもないパスを拒否します。相対入力は元の文字列、絶対入力は正規化済みの絶対パスを返します。`src/mcp.rs:53–56, 92–144, 242–244, 269–274, 315–318`\n\n4. `history_mode` は文字列の `auto`、`record`、`off` のいずれかです。他の値や文字列以外は `history_mode must be auto, record or off` エラーになります。省略時はサーバー設定（CLI の既定は `auto`）を引き継ぎます。指定時は、サーバーが `off` なら常に `off`、サーバーが `record` で要求が `auto` なら `record`、それ以外は要求値が優先されます。実行時に環境変数 `JRG_HISTORY` が前後の空白と大文字小文字を無視して `off` に一致すれば、履歴は無効になります。`src/mcp.rs:161–175`、`src/cli.rs:48–50`、`src/history.rs:570–578`、`src/history_runtime.rs:51–54`\n"
+    }
+  ],
+  "lexical_replay": {
+    "current": [
+      {
+        "case": "original recorded",
+        "calls": 5,
+        "text_tokens": 18464,
+        "tokens_per_call": [
+          1768,
+          13070,
+          1111,
+          1380,
+          1135
+        ],
+        "times_s": null,
+        "missing_evidence": []
+      },
+      {
+        "case": "same requests, lexical only",
+        "calls": 5,
+        "text_tokens": 17958,
+        "tokens_per_call": [
+          1768,
+          12564,
+          1111,
+          1380,
+          1135
+        ],
+        "times_s": [
+          1.666,
+          1.502,
+          0.134,
+          0.241,
+          0.016
+        ],
+        "missing_evidence": []
+      },
+      {
+        "case": "exact identifiers and narrow paths, lexical only",
+        "calls": 1,
+        "text_tokens": 1551,
+        "tokens_per_call": [
+          1551
+        ],
+        "times_s": [
+          1.364
+        ],
+        "missing_evidence": []
+      }
+    ],
+    "candidate": [
+      {
+        "case": "original recorded",
+        "calls": 5,
+        "text_tokens": 18464,
+        "tokens_per_call": [
+          1768,
+          13070,
+          1111,
+          1380,
+          1135
+        ],
+        "times_s": null,
+        "missing_evidence": []
+      },
+      {
+        "case": "same requests, lexical only",
+        "calls": 5,
+        "text_tokens": 19018,
+        "tokens_per_call": [
+          1772,
+          14197,
+          854,
+          1346,
+          849
+        ],
+        "times_s": [
+          0.77,
+          0.894,
+          0.026,
+          0.108,
+          0.01
+        ],
+        "missing_evidence": []
+      },
+      {
+        "case": "exact identifiers and narrow paths, lexical only",
+        "calls": 1,
+        "text_tokens": 1551,
+        "tokens_per_call": [
+          1551
+        ],
+        "times_s": [
+          1.036
+        ],
+        "missing_evidence": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,315 @@
+--- a/src/blocks.rs
++++ b/src/blocks.rs
+@@ -332,12 +332,30 @@
+     analysis: &crate::syntax::Analysis,
+     function: &Scope,
+     hit: usize,
++    extension: &str,
+ ) -> Option<Vec<Range<usize>>> {
+     static STANDALONE: OnceLock<Regex> = OnceLock::new();
+     let call = STANDALONE.get_or_init(|| {
+-        Regex::new(r"^[A-Za-z_]\w*(?:(?:::|\.)[A-Za-z_]\w*)*\(\s*\)\s*;?$").unwrap()
++        Regex::new(r"^[A-Za-z_]\w*(?:(?:::|\.)[A-Za-z_]\w*)*\(([^()]*)\)\s*;?$").unwrap()
+     });
+-    if !call.is_match(lines[hit].trim()) || !analysis.calls.iter().any(|(row, _)| *row == hit) {
++    let matched = call.captures(lines[hit].trim())?;
++    let arguments = matched.get(1)?.as_str().trim();
++    if !arguments.is_empty() {
++        let arguments = arguments.strip_suffix(',').unwrap_or(arguments);
++        if !arguments.split(',').all(|argument| {
++            let argument = argument.trim();
++            let decimal = argument.strip_prefix('-').unwrap_or(argument);
++            let boolean = if extension == "py" {
++                matches!(argument, "True" | "False")
++            } else {
++                matches!(argument, "true" | "false")
++            };
++            boolean || (!decimal.is_empty() && decimal.bytes().all(|c| c.is_ascii_digit()))
++        }) {
++            return None;
++        }
++    }
++    if !analysis.calls.iter().any(|(row, _)| *row == hit) {
+         return None;
+     }
+     let mut guards = Vec::new();
+@@ -369,6 +387,24 @@
+     whole_functions: bool,
+     definition_first: bool,
+ ) -> Vec<Range<usize>> {
++    enclosing_ranges_with_compact_hits(
++        source,
++        hits,
++        extension,
++        whole_functions,
++        definition_first,
++        &mut BTreeSet::new(),
++    )
++}
++
++fn enclosing_ranges_with_compact_hits(
++    source: &str,
++    hits: &[usize],
++    extension: &str,
++    whole_functions: bool,
++    definition_first: bool,
++    compact_hits: &mut BTreeSet<usize>,
++) -> Vec<Range<usize>> {
+     let lines: Vec<_> = source.lines().collect();
+     if lines.is_empty() {
+         return vec![];
+@@ -390,15 +426,15 @@
+         if has_definition && function.is_some_and(|s| hit > s.open) {
+             let s = function.unwrap();
+             out.push(s.start..s.open + 1);
+-            // Compact only a parsed, standalone no-argument call in known
++            // Compact a parsed standalone call with no unresolved argument in known
+             // positive branches. When control flow is ambiguous, retain the
+             // established caller context (including for else/match/try cases).
+-            if let Some(guards) = parsed
+-                .as_deref()
+-                .and_then(|analysis| guarded_call_rows(&lines, &scopes, analysis, s, hit))
+-            {
++            if let Some(guards) = parsed.as_deref().and_then(|analysis| {
++                guarded_call_rows(&lines, &scopes, analysis, s, hit, extension)
++            }) {
+                 out.extend(guards);
+                 out.push(hit..hit + 1);
++                compact_hits.insert(hit);
+             } else {
+                 out.push(hit.saturating_sub(3)..(hit + 4).min(lines.len()));
+             }
+@@ -528,6 +564,7 @@
+     rows: usize,
+     capture_omitted: usize,
+     scope_limited: usize,
++    compact_callers: bool,
+     focus: BTreeMap<String, BTreeSet<usize>>,
+ }
+ impl Evidence {
+@@ -710,24 +747,54 @@
+                 } else {
+                     self.messages.push(format!("scope_parser=ast-grep {path}"));
+                 }
+-                let original_ranges = enclosing_ranges(&text, &hits, extension, true, false);
+-                let mut ranges = enclosing_ranges(&text, &hits, extension, true, definition_first);
+-                let retained: BTreeSet<_> = ranges.iter().flat_map(|r| r.clone()).collect();
+-                let callers: Vec<_> = original_ranges
+-                    .iter()
+-                    .filter(|r| !(*r).clone().all(|n| retained.contains(&n)))
+-                    .collect();
++                let mut compact_hits = BTreeSet::new();
++                let mut ranges = enclosing_ranges_with_compact_hits(
++                    &text,
++                    &hits,
++                    extension,
++                    true,
++                    definition_first,
++                    &mut compact_hits,
++                );
++                let callers: Vec<_> = if definition_first {
++                    let retained: BTreeSet<_> = ranges.iter().flat_map(|r| r.clone()).collect();
++                    enclosing_ranges(&text, &hits, extension, true, false)
++                        .into_iter()
++                        .filter(|range| !range.clone().all(|row| retained.contains(&row)))
++                        .collect()
++                } else {
++                    Vec::new()
++                };
+                 if !callers.is_empty() {
+                     self.scope_limited += callers.len();
+-                    self.messages.push(format!(
+-                        "definition kept; callers use context; full caller ranges via read: {}",
+-                        callers
+-                            .iter()
+-                            .take(4)
+-                            .map(|r| format!("scope_read {path}:{}-{}", r.start + 1, r.end))
+-                            .collect::<Vec<_>>()
+-                            .join("; ")
+-                    ));
++                    let unresolved: Vec<_> = callers
++                        .iter()
++                        .filter(|range| {
++                            let mut in_range = hits.iter().filter(|hit| range.contains(hit));
++                            in_range
++                                .next()
++                                .is_none_or(|hit| !compact_hits.contains(hit))
++                                || in_range.any(|hit| !compact_hits.contains(hit))
++                        })
++                        .collect();
++                    let compact_count = callers.len() - unresolved.len();
++                    if compact_count > 0 {
++                        self.compact_callers = true;
++                        self.messages.push(format!(
++                            "compact_callers={compact_count} (selected calls + guards; bodies omitted)"
++                        ));
++                    }
++                    if !unresolved.is_empty() {
++                        self.messages.push(format!(
++                            "definition kept; callers use context; full caller ranges via read: {}",
++                            unresolved
++                                .iter()
++                                .take(4)
++                                .map(|r| format!("scope_read {path}:{}-{}", r.start + 1, r.end))
++                                .collect::<Vec<_>>()
++                                .join("; ")
++                        ));
++                    }
+                 }
+                 let expanded: BTreeSet<_> = ranges.iter().flat_map(|r| r.clone()).collect();
+                 let near: BTreeSet<_> = hits
+@@ -2668,6 +2735,35 @@
+             .map(|s| format!("# {}\n", escape(s)))
+             .collect::<String>();
+         let mut seen: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
++        // Compact calls commonly leave several short, disjoint ranges in the
++        // same file. Render those rows once in source order when all fit; keep
++        // the established ranked and partial selection paths otherwise.
++        if self.compact_callers && self.rank_query.is_none() {
++            let mut grouped: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
++            for (path, range, _) in &units {
++                grouped
++                    .entry(path.clone())
++                    .or_default()
++                    .extend(range.clone());
++            }
++            let body: String = grouped
++                .iter()
++                .map(|(path, rows)| self.body(path, &rows.iter().copied().collect::<Vec<_>>()))
++                .collect();
++            let text = format!("{notes}{body}{}", footer(&deferred));
++            if text.len() <= 96_000 && tokenizer.encode_ordinary(&text).len() + 48 <= budget {
++                if let Some(history) = self.history.as_mut() {
++                    history.capture(
++                        crate::history_runtime::Runtime::rows_from(&self.files, &grouped),
++                        Some(&self.files),
++                    );
++                }
++                return crate::history_runtime::Rendered {
++                    text,
++                    history: self.history,
++                };
++            }
++        }
+         for (path, range, _) in units {
+             let covered = seen.entry(path.clone()).or_default();
+             let novel: Vec<_> = range.clone().filter(|n| !covered.contains(n)).collect();
+--- a/tests/guarded_call_selection.rs
++++ b/tests/guarded_call_selection.rs
+@@ -152,3 +152,116 @@
+     }
+     assert!(!text.contains("diagnostic_"), "{text}");
+ }
++
++#[test]
++fn literal_arguments_get_complete_guards_without_eager_reread_hints() {
++    let tmp = tempfile::tempdir().unwrap();
++    fs::write(
++        tmp.path().join("delivery.rs"),
++        r#"fn deliver_item(id: i32, retry: bool) {
++    record(id, retry);
++}
++
++fn literal_channel() {
++    if account_enabled
++        && route_valid
++    {
++        diagnostic_one();
++        diagnostic_two();
++        diagnostic_three();
++        diagnostic_four();
++        deliver_item(7, true);
++    }
++}
++"#,
++    )
++    .unwrap();
++    let text = run(tmp.path(), &[]);
++    for evidence in [
++        "if account_enabled",
++        "&& route_valid",
++        "deliver_item(7, true);",
++        "compact_callers=1",
++        "bodies omitted",
++        "scope_limited=1",
++    ] {
++        assert!(text.contains(evidence), "missing {evidence}: {text}");
++    }
++    assert!(!text.contains("diagnostic_"), "{text}");
++    assert!(!text.contains("full caller ranges via read:"), "{text}");
++    assert_eq!(text.matches("@ delivery.rs:").count(), 1, "{text}");
++    let full = run(tmp.path(), &["--explain-scope", "full"]);
++    assert!(full.contains("diagnostic_two();"), "{full}");
++}
++
++#[test]
++fn mixed_compact_and_unresolved_callees_keep_fallback_hint() {
++    let tmp = tempfile::tempdir().unwrap();
++    fs::write(
++        tmp.path().join("delivery.rs"),
++        r#"fn deliver_item(id: i32, retry: bool) {
++    record(id, retry);
++}
++
++fn direct_channel() {
++    if active {
++        diagnostic_one();
++        diagnostic_two();
++        diagnostic_three();
++        diagnostic_four();
++        deliver_item(7, true);
++    }
++}
++
++fn prepared_channel() {
++    if requested {
++        setup_one();
++        setup_two();
++        setup_three();
++        setup_four();
++        let payload = prepare();
++        deliver_item(payload, true);
++        close();
++    }
++}
++"#,
++    )
++    .unwrap();
++    let text = run(tmp.path(), &[]);
++    assert!(text.contains("compact_callers=1"), "{text}");
++    assert!(text.contains("prepare();"), "{text}");
++    assert!(text.contains("full caller ranges via read:"), "{text}");
++    assert!(
++        text.lines()
++            .filter(|line| line.contains("full caller ranges via read:"))
++            .all(|line| !line.contains("delivery.rs:5-")),
++        "{text}"
++    );
++}
++
++#[test]
++fn a_boolean_spelling_from_another_language_is_not_a_literal() {
++    let tmp = tempfile::tempdir().unwrap();
++    fs::write(
++        tmp.path().join("delivery.rs"),
++        r#"fn deliver_item(flag: bool) {
++    record(flag);
++}
++
++fn caller() {
++    if active {
++        audit_one();
++        audit_two();
++        audit_three();
++        audit_four();
++        let True = load();
++        deliver_item(True);
++    }
++}
++"#,
++    )
++    .unwrap();
++    let text = run(tmp.path(), &[]);
++    assert!(text.contains("let True = load();"), "{text}");
++    assert!(!text.contains("compact_callers="), "{text}");
++}

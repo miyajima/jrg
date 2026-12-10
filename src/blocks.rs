@@ -1,7 +1,7 @@
 //! Bounded AST scopes with explicit lexical fallback; no semantic closure guarantee.
 use crate::{
     cli::{Args, Encoding, ExplainScope, Intent},
-    search::Line,
+    search::{Line, PatternSet},
 };
 use regex::Regex;
 use std::{
@@ -326,6 +326,42 @@ impl Scope {
     }
 }
 
+fn guarded_call_rows(
+    lines: &[&str],
+    scopes: &[Scope],
+    analysis: &crate::syntax::Analysis,
+    function: &Scope,
+    hit: usize,
+) -> Option<Vec<Range<usize>>> {
+    static STANDALONE: OnceLock<Regex> = OnceLock::new();
+    let call = STANDALONE.get_or_init(|| {
+        Regex::new(r"^[A-Za-z_]\w*(?:(?:::|\.)[A-Za-z_]\w*)*\(\s*\)\s*;?$").unwrap()
+    });
+    if !call.is_match(lines[hit].trim()) || !analysis.calls.iter().any(|(row, _)| *row == hit) {
+        return None;
+    }
+    let mut guards = Vec::new();
+    for scope in scopes.iter().filter(|scope| {
+        !scope.function && function.open <= scope.start && scope.start <= hit && hit < scope.end
+    }) {
+        let guard = analysis.predicates.iter().find(|guard| {
+            guard.branch.start == scope.start
+                && guard.branch.contains(&hit)
+                && guard.rows.end <= hit
+                && !guard.rows.is_empty()
+        })?;
+        let rows = scope.start..guard.rows.end;
+        if !guards.contains(&rows) {
+            guards.push(rows);
+        }
+    }
+    if guards.is_empty() || guards.iter().map(Range::len).sum::<usize>() > 6 {
+        None
+    } else {
+        Some(guards)
+    }
+}
+
 pub fn enclosing_ranges(
     source: &str,
     hits: &[usize],
@@ -339,6 +375,9 @@ pub fn enclosing_ranges(
     }
     let scopes = Scope::parse(source, &lines, extension);
     let has_definition = definition_first;
+    let parsed = has_definition
+        .then(|| crate::syntax::Analysis::get(source, extension))
+        .flatten();
     let mut out = Vec::new();
     for &hit in hits {
         if hit >= lines.len() {
@@ -351,7 +390,18 @@ pub fn enclosing_ranges(
         if has_definition && function.is_some_and(|s| hit > s.open) {
             let s = function.unwrap();
             out.push(s.start..s.open + 1);
-            out.push(hit.saturating_sub(3)..(hit + 4).min(lines.len()));
+            // Compact only a parsed, standalone no-argument call in known
+            // positive branches. When control flow is ambiguous, retain the
+            // established caller context (including for else/match/try cases).
+            if let Some(guards) = parsed
+                .as_deref()
+                .and_then(|analysis| guarded_call_rows(&lines, &scopes, analysis, s, hit))
+            {
+                out.extend(guards);
+                out.push(hit..hit + 1);
+            } else {
+                out.push(hit.saturating_sub(3)..(hit + 4).min(lines.len()));
+            }
             continue;
         }
         let limit = if whole_functions { MAX_BLOCK } else { 64 };
@@ -402,6 +452,225 @@ pub fn enclosing_ranges(
     out
 }
 
+fn yaml_sequence_item(lines: &[&str], hit: usize) -> Option<Range<usize>> {
+    let indent = |line: &str| line.len() - line.trim_start_matches(' ').len();
+    (0..=hit).rev().find_map(|start| {
+        let item = lines[start].trim_start().strip_prefix("- ")?;
+        let (key, _) = item.split_once(':')?;
+        if key.is_empty() || !key.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c)) {
+            return None;
+        }
+        let level = indent(lines[start]);
+        let end = (start + 1..lines.len())
+            .find(|&row| {
+                let line = lines[row].trim_start();
+                !line.is_empty() && !line.starts_with('#') && indent(lines[row]) <= level
+            })
+            .unwrap_or(lines.len());
+        (hit < end).then_some(start..end)
+    })
+}
+
+#[derive(Default)]
+struct EvidenceRanges {
+    selected: Vec<Range<usize>>,
+    limited: Vec<Range<usize>>,
+    unselected: Vec<Range<usize>>,
+}
+
+fn shell_flag_assignments(lines: &[&str], hits: &[usize]) -> EvidenceRanges {
+    static FLAG_VAR: OnceLock<Regex> = OnceLock::new();
+    let flag_var = FLAG_VAR.get_or_init(|| {
+        Regex::new(r#"(?:^|\s)--[a-zA-Z][a-zA-Z0-9-]*(?:[ \t]+|=)"?\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})"#).unwrap()
+    });
+    let mut scopes = Vec::new();
+    let mut stack = Vec::new();
+    for (row, line) in lines.iter().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("if ") {
+            stack.push(row);
+        } else if trimmed.split([' ', '\t', ';']).next() == Some("fi")
+            && let Some(start) = stack.pop()
+        {
+            scopes.push(start..row + 1);
+        }
+    }
+    let mut out = EvidenceRanges::default();
+    let mut variables = BTreeSet::new();
+    for &hit in hits.iter().filter(|&&hit| {
+        lines.get(hit).is_some_and(|line| !line.trim_start().starts_with('#'))
+    }) {
+        for captures in flag_var.captures_iter(lines[hit]) {
+            let Some(variable) = captures.get(1).or_else(|| captures.get(2)) else {
+                continue;
+            };
+            let variable = variable.as_str();
+            if variables.len() >= 2 || variables.contains(variable) {
+                continue;
+            }
+            let Some(assignment) = (hit.saturating_sub(128)..hit).rev().find(|&row| {
+                lines[row].trim_start().split_once('=').is_some_and(|(lhs, _)| lhs == variable)
+            }) else {
+                continue;
+            };
+            variables.insert(variable);
+            let scope = scopes.iter().filter(|r| r.contains(&assignment) && r.end <= hit)
+                .min_by_key(|r| r.len()).cloned().unwrap_or(assignment..assignment + 1);
+            if scope.len() <= 16 && lines[scope.clone()].iter().map(|s| s.len()).sum::<usize>() <= 2000 {
+                out.selected.push(scope);
+            } else {
+                out.limited.push(scope);
+            }
+        }
+    }
+    out
+}
+
+fn evidence_ranges(
+    source: &str,
+    hits: &[usize],
+    extension: &str,
+    patterns: Option<&PatternSet>,
+    requirements: &crate::requirements::Requirements,
+) -> EvidenceRanges {
+    const MAX_LINES: usize = 96;
+    const MAX_BYTES: usize = 6000;
+    let lines: Vec<_> = source.lines().collect();
+    let syntax = crate::syntax::Analysis::get(source, extension);
+    let bounded = |r: &Range<usize>| {
+        r.len() <= MAX_LINES
+            && lines[r.clone()].iter().map(|line| line.len() + 1).sum::<usize>() <= MAX_BYTES
+    };
+    let nearby = |hit: usize| hit.saturating_sub(2)..(hit + 3).min(lines.len());
+    let mut grouped: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
+    let mut out = EvidenceRanges::default();
+    for &hit in hits.iter().filter(|&&hit| hit < lines.len()) {
+        let scope = if matches!(extension, "yaml" | "yml") {
+            yaml_sequence_item(&lines, hit)
+        } else {
+            syntax.as_ref().and_then(|analysis| {
+                analysis.spans.iter()
+                    .filter(|span| span.function && (span.start..span.end).contains(&hit))
+                    .min_by_key(|span| span.end - span.start)
+                    .map(|span| span.start..span.end)
+            })
+        };
+        if let Some(scope) = scope {
+            grouped.entry((scope.start, scope.end)).or_default().push(hit);
+        } else {
+            out.selected.push(nearby(hit));
+        }
+    }
+    // Count matching scopes, so a repeated word in one function does not
+    // make a specific pattern look generic across the file.
+    let origins: Vec<BTreeSet<usize>> = grouped
+        .values()
+        .map(|rows| {
+            patterns.into_iter().flat_map(|set| {
+                rows.iter().flat_map(|&row| set.matches(lines[row]))
+            }).collect()
+        })
+        .collect();
+    let mut counts = BTreeMap::<usize, usize>::new();
+    for terms in &origins {
+        for &term in terms {
+            *counts.entry(term).or_default() += 1;
+        }
+    }
+    let mut anchored_declaration = false;
+    let mut preferred: Vec<_> = grouped
+        .keys()
+        .zip(&origins)
+        .map(|(&(start, end), terms)| {
+            let required = !requirements.literal_hits(lines[start..end].iter().copied()).is_empty();
+            if required {
+                anchored_declaration = true;
+            }
+            terms.is_empty()
+                || terms.iter().any(|term| counts[term] <= 2)
+                || required
+        })
+        .collect();
+    if let (Some(syntax), Some(patterns)) = (&syntax, patterns) {
+        anchored_declaration |= syntax.spans.iter().filter(|span| span.function).any(|span| {
+            grouped.get(&(span.start, span.end)).is_some_and(|rows| {
+                rows.iter().filter(|&&row| row <= span.open).any(|&row| {
+                    patterns.matches(lines[row]).into_iter().any(|term| counts.get(&term).is_some_and(|&n| n <= 2))
+                })
+            })
+        });
+    }
+    let yaml = matches!(extension, "yaml" | "yml");
+    let anchored = (yaml || anchored_declaration) && preferred.iter().any(|&keep| keep);
+    let broad_limit = if yaml { 3 } else { 8 };
+    let broad = !anchored && grouped.len() > broad_limit && !counts.is_empty();
+    if anchored || broad {
+        let mut ranked: Vec<_> = (0..origins.len()).collect();
+        ranked.sort_by_cached_key(|&index| {
+            let weight: usize = origins[index].iter().map(|term| 1024 / counts[term]).sum();
+            (std::cmp::Reverse(weight), index)
+        });
+        if broad {
+            // In an ambiguous set, expand the strongest combinations first.
+            // Unclassified matches remain visible rather than being pruned.
+            preferred.fill(false);
+            for index in ranked.iter().copied().take(broad_limit) {
+                preferred[index] = true;
+            }
+            for (keep, terms) in preferred.iter_mut().zip(&origins) {
+                *keep |= terms.is_empty();
+            }
+        }
+        let mut covered: BTreeSet<_> = origins.iter().zip(&preferred)
+            .filter(|(_, keep)| **keep).flat_map(|(ids, _)| ids.iter().copied()).collect();
+        // Retain the strongest example for each term still missing.
+        for index in ranked {
+            if !preferred[index] && !origins[index].is_subset(&covered) {
+                preferred[index] = true;
+                covered.extend(&origins[index]);
+            }
+        }
+    } else {
+        // Small sets are already scoped, and a missing match attribution is
+        // not a reason to drop evidence.
+        preferred.fill(true);
+    }
+    let mut limited = BTreeSet::new();
+    let mut local_hits = Vec::new();
+    for (((start, end), rows), keep) in grouped.into_iter().zip(preferred) {
+        let scope = start..end;
+        if !keep {
+            out.unselected.push(scope);
+        } else if bounded(&scope) {
+            out.selected.push(scope);
+        } else {
+            limited.insert((start, end));
+            local_hits.extend(rows);
+        }
+    }
+    if let Some(analysis) = syntax.filter(|_| !local_hits.is_empty()) {
+        out.selected.extend(enclosing_ranges(source, &local_hits, extension, false, false).into_iter().filter(bounded));
+        for predicate in &analysis.predicates {
+            if local_hits.iter().any(|hit| predicate.branch.contains(hit)) {
+                if bounded(&predicate.rows) {
+                    out.selected.push(predicate.rows.clone());
+                } else {
+                    limited.insert((predicate.rows.start, predicate.rows.end));
+                }
+            }
+        }
+    }
+    out.selected.extend(local_hits.into_iter().map(nearby));
+    out.limited.extend(limited.into_iter().map(|(start, end)| start..end));
+    if matches!(extension, "sh" | "bash" | "zsh") {
+        let assignments = shell_flag_assignments(&lines, hits);
+        out.selected.extend(assignments.selected);
+        out.limited.extend(assignments.limited);
+    }
+    out.selected = crate::session::Session::merge(out.selected);
+    out
+}
+
 #[derive(Clone)]
 struct ReviewCandidate {
     path: String,
@@ -438,6 +707,14 @@ impl ReviewCandidate {
 
 type SourceRanges = BTreeMap<String, Vec<(Range<usize>, u8)>>;
 
+fn identifier_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '$'
+}
+
+fn mentions_identifier(line: &str, name: &str) -> bool {
+    line.split(|c| !identifier_char(c)).any(|word| word == name)
+}
+
 #[derive(Default)]
 pub struct Evidence {
     pub history: Option<crate::history_runtime::Runtime>,
@@ -455,6 +732,7 @@ pub struct Evidence {
     review_files: usize,
     review_files_omitted: usize,
     review_preview_omitted: usize,
+    review_full_scope: bool,
     review_constants: usize,
     discovery: Vec<SourceRanges>,
     discovery_units: Vec<(String, Range<usize>, u8)>,
@@ -470,6 +748,7 @@ pub struct Evidence {
     rows: usize,
     capture_omitted: usize,
     scope_limited: usize,
+    evidence_unselected: usize,
     focus: BTreeMap<String, BTreeSet<usize>>,
 }
 impl Evidence {
@@ -552,7 +831,7 @@ impl Evidence {
     }
     pub fn search(&mut self, args: &Args, capture: Capture) -> io::Result<()> {
         if args.intent == Intent::Review {
-            return self.review(args, capture, None, false);
+            return self.review(args, capture, None, false, false);
         }
         let (_, paths) = args.inputs(true);
         let broad = self.rank_query.is_some()
@@ -583,9 +862,13 @@ impl Evidence {
         for line in capture.lines {
             groups.entry((*line.path).clone()).or_default().push(line);
         }
+        let patterns = (args.intent == Intent::Evidence)
+            .then(|| PatternSet::new(&args.inputs(true).0, args).ok())
+            .flatten();
         // A definition may live in a different file from its callers.
         let mut definition_first = false;
-        if args.block_context
+        if args.intent != Intent::Evidence
+            && args.block_context
             && args.explain_scope == ExplainScope::Auto
             && matches!(args.encoding, Encoding::Utf8)
         {
@@ -645,6 +928,21 @@ impl Evidence {
                     .extension()
                     .and_then(|s| s.to_str())
                     .unwrap_or("");
+                if args.intent == Intent::Evidence {
+                    let scopes = evidence_ranges(&text, &hits, extension, patterns.as_ref(), &self.requirements);
+                    self.scope_limited += scopes.limited.len();
+                    self.messages.extend(scopes.limited.iter().take(4).map(|r| {
+                        format!("evidence_scope {path}:{}-{} (scope_limited; read only missing lines)", r.start + 1, r.end)
+                    }));
+                    let available_hints = 6usize.saturating_sub(self.evidence_unselected);
+                    self.evidence_unselected += scopes.unselected.len();
+                    self.messages.extend(scopes.unselected.iter().take(available_hints).map(|r| {
+                        let heading: String = self.files[&path][r.start].trim().chars().take(100).collect();
+                        format!("evidence_scope {path}:{}-{} (unselected; lower-ranked matches) | {heading}", r.start + 1, r.end)
+                    }));
+                    self.ranges.entry(path).or_default().extend(scopes.selected.into_iter().map(|r| (r, SCOPE)));
+                    continue;
+                }
                 if crate::syntax::parse(&text, extension).is_none() {
                     self.messages.push(format!(
                         "scope_parser=lexical fallback {path} (unsupported or parse error)"
@@ -1345,6 +1643,29 @@ impl Evidence {
             .into_iter()
             .filter(|s| s.len() >= 3)
             .collect();
+        let mut covered_literals =
+            self.requirements
+                .literal_hits(self.ranges.iter().flat_map(|(path, ranges)| {
+                    ranges.iter().flat_map(|(range, _)| {
+                        self.files[path][range.clone()].iter().map(String::as_str)
+                    })
+                }));
+        let literals: Vec<_> = if self.requirements.is_empty() {
+            vec![BTreeSet::new(); candidates.len()]
+        } else {
+            candidates
+                .iter()
+                .map(|candidate| {
+                    self.requirements.literal_hits(
+                        self.review_ranges(candidate).into_iter().flat_map(|range| {
+                            self.files[&candidate.path][range]
+                                .iter()
+                                .map(String::as_str)
+                        }),
+                    )
+                })
+                .collect()
+        };
         let terms: Vec<BTreeSet<_>> = docs.into_iter().map(|d| d.into_iter().collect()).collect();
         let mut indices: Vec<_> = (0..candidates.len()).collect();
         let mut picked = Vec::new();
@@ -1354,13 +1675,17 @@ impl Evidence {
                 .max_by(|&&a, &&b| {
                     let new_a = terms[a].intersection(&uncovered).count();
                     let new_b = terms[b].intersection(&uncovered).count();
-                    new_a
-                        .cmp(&new_b)
+                    literals[a]
+                        .difference(&covered_literals)
+                        .count()
+                        .cmp(&literals[b].difference(&covered_literals).count())
+                        .then_with(|| new_a.cmp(&new_b))
                         .then_with(|| scores[a].total_cmp(&scores[b]))
                         .then_with(|| b.cmp(&a))
                 })
                 .unwrap();
             uncovered.retain(|t| !terms[best].contains(t));
+            covered_literals.extend(literals[best].iter().copied());
             indices.retain(|i| *i != best);
             picked.push(candidates[best].clone());
         }
@@ -1376,7 +1701,72 @@ impl Evidence {
         }
         picked
     }
+    fn review_test_excerpt(&self, candidate: &ReviewCandidate) -> Option<Vec<Range<usize>>> {
+        if !candidate.test || self.review_full_scope || candidate.span.len() <= 32 {
+            return None;
+        }
+        let lines = &self.files[&candidate.path];
+        let ext = Path::new(&candidate.path).extension()?.to_str()?;
+        let analysis = crate::syntax::Analysis::get(&lines.join("\n"), ext)?;
+        let header = analysis.spans.iter().find(|span| {
+            span.function && span.start == candidate.span.start && span.end == candidate.span.end
+        })?;
+        // A hit in the actual signature can name the test itself. Import
+        // discovery instead seeds the first row, often a test attribute.
+        let names_test = candidate.hits.iter().any(|row| {
+            (header.start..=header.open).contains(row)
+                && !lines[*row].trim_start().starts_with("#[")
+                && !lines[*row].trim_start().starts_with('@')
+        });
+        if names_test {
+            return None;
+        }
+        let assertions: Vec<_> = analysis
+            .assertions
+            .iter()
+            .filter(|range| range.start > header.open && range.end <= candidate.span.end)
+            .collect();
+        if assertions.is_empty() {
+            return None;
+        }
+        let mut ranges = vec![header.start..header.open + 1];
+        for &hit in &candidate.hits {
+            if !(header.open + 1..candidate.span.end).contains(&hit) {
+                continue;
+            }
+            let context =
+                hit.saturating_sub(1).max(header.open + 1)..(hit + 2).min(candidate.span.end);
+            for assertion in &assertions {
+                if assertion.start < context.end && context.start < assertion.end {
+                    ranges.push((**assertion).clone());
+                }
+            }
+            // Keep the first following check with a matched setup or input.
+            if let Some(assertion) = assertions.iter().find(|range| range.end > hit) {
+                ranges.push((**assertion).clone());
+            }
+            ranges.push(context);
+        }
+        if ranges.len() == 1 {
+            return None;
+        }
+        for predicate in &analysis.predicates {
+            if predicate.rows.start >= header.open + 1
+                && predicate.rows.end <= candidate.span.end
+                && ranges
+                    .iter()
+                    .any(|r| r.start < predicate.branch.end && predicate.branch.start < r.end)
+            {
+                ranges.push(predicate.rows.clone());
+            }
+        }
+        let ranges = crate::session::Session::merge(ranges);
+        (ranges.iter().map(Range::len).sum::<usize>() + 4 < candidate.span.len()).then_some(ranges)
+    }
     fn review_ranges(&self, candidate: &ReviewCandidate) -> Vec<Range<usize>> {
+        if let Some(ranges) = self.review_test_excerpt(candidate) {
+            return ranges;
+        }
         if candidate.span.len() <= MAX_BLOCK
             && self.files[&candidate.path][candidate.span.clone()]
                 .iter()
@@ -1391,7 +1781,25 @@ impl Evidence {
                 .extension()
                 .and_then(|s| s.to_str())
                 .unwrap_or("");
-            enclosing_ranges(&source, &candidate.hits, ext, true, false)
+            let mut ranges = enclosing_ranges(&source, &candidate.hits, ext, true, false);
+            if let Some(analysis) = crate::syntax::Analysis::get(&source, ext) {
+                ranges.extend(analysis.predicates.iter().filter_map(|predicate| {
+                    (candidate.span.start <= predicate.rows.start
+                        && predicate.rows.end <= candidate.span.end
+                        && predicate.rows.len() <= MAX_BLOCK
+                        && self.files[&candidate.path][predicate.rows.clone()]
+                            .iter()
+                            .map(String::len)
+                            .sum::<usize>()
+                            <= 12000
+                        && candidate
+                            .hits
+                            .iter()
+                            .any(|hit| predicate.branch.contains(hit)))
+                    .then(|| predicate.rows.clone())
+                }));
+            }
+            crate::session::Session::merge(ranges)
         }
     }
     fn review_novel(
@@ -1440,7 +1848,7 @@ impl Evidence {
         if ranges.len() != 1 || ranges[0] != candidate.span {
             self.scope_limited += 1;
             self.messages.push(format!(
-                "review local guards; full range via read {}:{}-{}",
+                "review excerpt; full range if needed via read {}:{}-{}",
                 candidate.path,
                 candidate.span.start + 1,
                 candidate.span.end
@@ -1454,22 +1862,176 @@ impl Evidence {
     pub fn semantic_found(&self) -> bool {
         !self.semantic_ranks.is_empty()
     }
+    fn complete_lexical_definitions(&mut self, args: &Args, capture: &Capture) -> Option<()> {
+        if args.regex
+            || args.ignore_case
+            || args.smart_case
+            || self.rank_query.is_some()
+            || capture.omitted != 0
+            || capture.preview_omitted != 0
+        {
+            return None;
+        }
+        let patterns: BTreeSet<_> = args
+            .pattern
+            .iter()
+            .chain(&args.patterns)
+            .map(String::as_str)
+            .collect();
+        if patterns.is_empty()
+            || patterns.len()
+                > 8usize.saturating_sub(
+                    self.review_sources
+                        .saturating_sub(self.review_contract_sources),
+                )
+            || !patterns.iter().all(|p| {
+                p.chars()
+                    .next()
+                    .is_some_and(|c| c.is_alphabetic() || c == '_' || c == '$')
+                    && p.chars().all(identifier_char)
+            })
+        {
+            return None;
+        }
+        let mut files: BTreeMap<&str, Vec<&Line>> = BTreeMap::new();
+        for hit in capture.lines.iter().filter(|line| line.selected) {
+            files.entry(&hit.path).or_default().push(hit);
+        }
+        if files.len() > 8 {
+            return None;
+        }
+        let mut exact = BTreeSet::new();
+        let mut literals = BTreeSet::new();
+        for (path, hits) in files {
+            let key = self.load(path).ok()?;
+            let lines = &self.files[&key];
+            if hits
+                .iter()
+                .any(|hit| lines.get(hit.number as usize - 1) != Some(&hit.text))
+            {
+                return None;
+            }
+            let source = lines.join("\n");
+            let borrowed: Vec<_> = source.lines().collect();
+            let extension = Path::new(&key).extension()?.to_str()?;
+            // A lexical fallback or a call-site match cannot certify a definition.
+            crate::syntax::Analysis::get(&source, extension)?;
+            for scope in Scope::parse(&source, &borrowed, extension)
+                .into_iter()
+                .filter(|scope| scope.function)
+            {
+                if ReviewCandidate::test_scope(&borrowed[scope.start..scope.end]) {
+                    continue;
+                }
+                let name = scope.name(&borrowed);
+                if !patterns.contains(name.as_str()) {
+                    continue;
+                }
+                let anchor = hits.iter().find(|hit| {
+                    let row = hit.number as usize - 1;
+                    (scope.start..=scope.open).contains(&row)
+                        && mentions_identifier(&hit.text, &name)
+                });
+                let Some(anchor) = anchor else { continue };
+                let candidate = ReviewCandidate {
+                    path: key.clone(),
+                    span: scope.start..scope.end,
+                    hits: vec![anchor.number as usize - 1],
+                    test: false,
+                };
+                if self.review_ranges(&candidate).as_slice() != [candidate.span.clone()]
+                    || !exact.insert(name)
+                {
+                    return None;
+                }
+                literals.extend(
+                    self.requirements
+                        .literal_hits(borrowed[candidate.span].iter().copied()),
+                );
+            }
+        }
+        (exact.len() == patterns.len() && self.requirements.has_all_literals(&literals))
+            .then_some(())
+    }
+    fn review_test_evidence(
+        &self,
+        test: &ReviewCandidate,
+        aliases: &BTreeSet<String>,
+        symbols: &BTreeSet<String>,
+        modules: &BTreeSet<String>,
+        source_files: &BTreeSet<String>,
+    ) -> (BTreeSet<String>, BTreeSet<bool>) {
+        if !test.test {
+            return Default::default();
+        }
+        let file = &self.files[&test.path];
+        let module_link = source_files.contains(&test.path)
+            || file.iter().any(|line| {
+                ["from ", "import ", "use ", "pub use "]
+                    .iter()
+                    .any(|prefix| line.trim_start().starts_with(prefix))
+                    && modules
+                        .iter()
+                        .any(|module| mentions_identifier(line, module))
+            });
+        let extension = Path::new(&test.path)
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or("");
+        let Some(analysis) = crate::syntax::Analysis::get(&file.join("\n"), extension) else {
+            return Default::default();
+        };
+        let calls = analysis
+            .calls
+            .iter()
+            .chain(&analysis.macro_calls)
+            .filter(|(row, name)| {
+                test.span.contains(row)
+                    && (aliases.contains(name) || (module_link && symbols.contains(name)))
+            })
+            .map(|(_, name)| name.clone())
+            .collect();
+        let outcomes = analysis
+            .assertions
+            .iter()
+            .filter(|range| test.span.contains(&range.start))
+            .map(|range| {
+                file[range.clone()].iter().any(|line| {
+                    ["is_err(", "Err(", "rejects", "raises(", "toThrow("]
+                        .iter()
+                        .any(|marker| line.contains(marker))
+                        || mentions_identifier(line, "false")
+                })
+            })
+            .collect();
+        (calls, outcomes)
+    }
     pub fn review(
         &mut self,
         args: &Args,
         mut capture: Capture,
         session: Option<&crate::session::Session>,
         repeat: bool,
+        search_complete: bool,
     ) -> io::Result<()> {
         self.review_active = true;
+        self.review_full_scope = args.explain_scope == ExplainScope::Full;
         let query = self
             .rank_query
             .clone()
+            .or_else(|| args.semantic_query.clone())
             .unwrap_or_else(|| args.patterns.join(" "));
         self.semantic.clear();
         self.semantic_ranks.clear();
         let lexical_hit = capture.lines.iter().any(|line| line.selected);
-        match crate::embedding::Client::search(args, &query) {
+        let semantic = args.semantic_query.as_deref().filter(|_| {
+            let exact = search_complete && self.complete_lexical_definitions(args, &capture).is_some();
+            if exact {
+                self.messages.push("review: unique exact definitions; embedding skipped".into());
+            }
+            !exact
+        });
+        match semantic.map_or(Ok(None), |query| crate::embedding::Client::search(args, query)) {
             Ok(Some(candidates)) => {
                 self.messages.push(candidates.note);
                 self.semantic_ranks = candidates.ranks;
@@ -1573,10 +2135,22 @@ impl Evidence {
         }
         self.review_contract_sources += companions.len();
         selected.extend(companions);
-        let mut related = tests;
+        let source_files: BTreeSet<_> = selected.iter().map(|c| c.path.clone()).collect();
+        let named_tests: Vec<_> = args
+            .paths
+            .iter()
+            .filter(|path| ReviewCandidate::test_path(&path.to_string_lossy()))
+            .filter_map(|path| fs::canonicalize(path).ok())
+            .collect();
+        let (named, mut related): (Vec<_>, Vec<_>) = tests.into_iter().partition(|test| {
+            selected.is_empty()
+                || fs::canonicalize(&test.path)
+                    .is_ok_and(|file| named_tests.iter().any(|path| file.starts_with(path)))
+        });
         let mut terms: BTreeSet<_> = crate::rank::tokens(&query).into_iter().collect();
         let mut modules = BTreeSet::new();
         let mut aliases = BTreeSet::new();
+        let mut symbols = BTreeSet::new();
         let mut test_globs = Vec::new();
         for c in &selected {
             if let Some(stem) = Path::new(&c.path).file_stem().and_then(|s| s.to_str())
@@ -1613,6 +2187,9 @@ impl Evidence {
                 .find(|s| s.function && s.start == c.span.start && s.end == c.span.end)
             {
                 let name = scope.name(&lines);
+                if !name.is_empty() {
+                    symbols.insert(name.clone());
+                }
                 if name.len() >= 4
                     && ![
                         "main", "test", "new", "run", "line", "describe", "stage", "verify",
@@ -1643,7 +2220,7 @@ impl Evidence {
             test_args.after_context = 0;
             test_args.pattern = None;
             test_args.paths = vec![".".into()];
-            test_args.patterns = terms.iter().take(48).cloned().collect();
+            test_args.patterns = aliases.iter().chain(&modules).take(48).cloned().collect();
             test_globs.sort();
             test_globs.dedup();
             let exclusions: Vec<_> = args
@@ -1664,9 +2241,7 @@ impl Evidence {
                         related.extend(
                             self.review_file_candidates(
                                 &test_args, preview, &query, session, repeat,
-                            )
-                            .into_iter()
-                            .filter(|c| c.test),
+                            ),
                         );
                     }
                     Err(err) => self
@@ -1676,18 +2251,31 @@ impl Evidence {
             }
             // Cross-file fallback uses module provenance or non-generic source
             // identifiers, never the broad query words or bare stage/verify.
-            let missing: BTreeSet<_> = aliases
-                .into_iter()
-                .filter(|name| {
-                    !related.iter().any(|test| {
-                        self.files[&test.path][test.span.clone()]
-                            .iter()
-                            .any(|line| line.contains(name))
-                    })
+            let covered: BTreeSet<_> = named
+                .iter()
+                .chain(&related)
+                .flat_map(|test| {
+                    let (calls, assertions) = self.review_test_evidence(
+                        test,
+                        &aliases,
+                        &symbols,
+                        &modules,
+                        &source_files,
+                    );
+                    if assertions.is_empty() {
+                        BTreeSet::new()
+                    } else {
+                        calls
+                    }
                 })
                 .collect();
-            if related.is_empty() || !missing.is_empty() {
-                test_args.patterns = modules.into_iter().chain(missing).collect();
+            let missing: BTreeSet<_> = symbols.difference(&covered).cloned().collect();
+            if !missing.is_empty() {
+                test_args.patterns = modules
+                    .iter()
+                    .cloned()
+                    .chain(missing.intersection(&aliases).cloned())
+                    .collect();
                 test_args.globs = exclusions
                     .into_iter()
                     .chain(
@@ -1710,13 +2298,9 @@ impl Evidence {
                                     "search error: review test fallback may be partial".into(),
                                 );
                             }
-                            related.extend(
-                                self.review_file_candidates(
-                                    &test_args, preview, &query, session, repeat,
-                                )
-                                .into_iter()
-                                .filter(|c| c.test),
-                            );
+                            related.extend(self.review_file_candidates(
+                                &test_args, preview, &query, session, repeat,
+                            ));
                         }
                         Err(err) => self
                             .messages
@@ -1817,16 +2401,69 @@ impl Evidence {
             &related_query,
             2usize.min(6usize.saturating_sub(self.review_tests)),
         );
-        let related = self
-            .review_novel(related, session, repeat)
+        let named = self
+            .review_novel(named, session, repeat)
             .into_iter()
             .filter(|c| !tests.iter().any(|t| t.path == c.path && t.span == c.span))
             .collect();
         tests.extend(self.review_pick(
-            related,
+            named,
             &related_query,
             6usize.saturating_sub(self.review_tests + tests.len()),
         ));
+        let mut covered_tests = BTreeSet::new();
+        let mut covered_literals = BTreeSet::new();
+        let mut known_tests = BTreeSet::new();
+        let available = 6usize.saturating_sub(self.review_tests + tests.len());
+        let related = self.review_novel(related, session, repeat);
+        let count = related.len();
+        let related = self.review_pick(related, &related_query, count);
+        let mut added = Vec::new();
+        let mut hinted = 0;
+        for test in tests.iter().cloned().chain(related) {
+            let identity = (test.path.clone(), test.span.start, test.span.end);
+            let already_named = tests
+                .iter()
+                .any(|t| t.path == test.path && t.span == test.span);
+            if !known_tests.insert(identity) {
+                continue;
+            }
+            let (calls, outcomes) =
+                self.review_test_evidence(&test, &aliases, &symbols, &modules, &source_files);
+            let body = &self.files[&test.path][test.span.clone()];
+            let checks: BTreeSet<_> = calls
+                .iter()
+                .flat_map(|name| outcomes.iter().map(move |failure| (name.clone(), *failure)))
+                .collect();
+            let literals = self
+                .requirements
+                .literal_hits(body.iter().map(String::as_str));
+            if already_named
+                || (added.len() < available
+                    && !calls.is_empty()
+                    && !outcomes.is_empty()
+                    && (!checks.is_subset(&covered_tests)
+                        || !literals.is_subset(&covered_literals)))
+            {
+                covered_tests.extend(checks);
+                covered_literals.extend(literals);
+                if !already_named {
+                    added.push(test);
+                }
+            } else {
+                self.review_omitted += 1;
+                if !literals.is_subset(&covered_literals) && hinted < 3 {
+                    self.messages.push(format!(
+                        "review_test {}:{}-{} (candidate; inspect only for missing evidence)",
+                        test.path,
+                        test.span.start + 1,
+                        test.span.end
+                    ));
+                    hinted += 1;
+                }
+            }
+        }
+        tests.extend(added);
         for c in &selected {
             self.review_add(c);
             self.review_sources += 1;
@@ -1838,29 +2475,47 @@ impl Evidence {
         // One-level same-file helper and constant references, never recursive closure.
         let mut helper_count = self.review_helpers;
         let mut constants = self.review_constants;
-        let mut references: BTreeMap<String, String> = BTreeMap::new();
-        for c in selected.iter().chain(&tests) {
+        let mut references: BTreeMap<String, Vec<Range<usize>>> = BTreeMap::new();
+        let origins = if selected.is_empty() {
+            &tests
+        } else {
+            &selected
+        };
+        for c in origins {
             references
                 .entry(c.path.clone())
                 .or_default()
-                .push_str(&self.files[&c.path][c.span.clone()].join("\n"));
+                .extend(self.review_ranges(c));
         }
         let type_re =
             Regex::new(r"^\s*(?:export\s+)?(?:pub\s+)?(?:class|struct|enum)\s+([A-Za-z_]\w*)")
                 .unwrap();
         let re = Regex::new(r"^\s*(?:export\s+)?(?:pub\s+)?(?:const|static)\s+([A-Z][A-Z0-9_]*)\b")
             .unwrap();
-        for (path, body) in references {
+        for (path, scopes_with_evidence) in references {
             let lines = &self.files[&path];
             let source = lines.join("\n");
+            let body = scopes_with_evidence
+                .iter()
+                .map(|range| lines[range.clone()].join("\n"))
+                .collect::<Vec<_>>()
+                .join("\n");
             let borrowed: Vec<_> = source.lines().collect();
             let ext = Path::new(&path)
                 .extension()
                 .and_then(|s| s.to_str())
                 .unwrap_or("");
             let mut helpers = Vec::new();
-            for scope in Scope::parse(&source, &borrowed, ext)
-                .into_iter()
+            let scopes = Scope::parse(&source, &borrowed, ext);
+            let analysis = crate::syntax::Analysis::get(&source, ext);
+            let mut covered = self.requirements.literal_hits(
+                scopes_with_evidence
+                    .iter()
+                    .flat_map(|range| borrowed[range.clone()].iter().copied()),
+            );
+            let mut other_calls = 0;
+            for scope in scopes
+                .iter()
                 .filter(|s| s.function && s.end - s.start <= 64)
             {
                 if selected.iter().chain(&tests).any(|c| {
@@ -1874,10 +2529,33 @@ impl Evidence {
                 {
                     continue;
                 }
-                let called = Regex::new(&format!(r"\b{}\s*\(", regex::escape(&name)))
-                    .unwrap()
-                    .is_match(&body);
-                if called && helper_count < 8 {
+                let mut affects_result = false;
+                let called = if let Some(analysis) = &analysis {
+                    let mut found = false;
+                    for (row, callee) in &analysis.calls {
+                        if callee != &name || !scopes_with_evidence.iter().any(|r| r.contains(row))
+                        {
+                            continue;
+                        }
+                        found = true;
+                        affects_result |= analysis.predicates.iter().any(|p| p.rows.contains(row))
+                            || lines[*row].trim_start().starts_with("return ")
+                            || lines[*row].trim_end().ends_with('?');
+                    }
+                    found
+                } else {
+                    Regex::new(&format!(r"\b{}\s*\(", regex::escape(&name)))
+                        .unwrap()
+                        .is_match(&body)
+                };
+                if !called {
+                    continue;
+                }
+                let literals = self
+                    .requirements
+                    .literal_hits(borrowed[scope.start..scope.end].iter().copied());
+                let needed = affects_result || !literals.is_subset(&covered);
+                if helper_count < 8 && (needed || other_calls < 2) {
                     let candidate = ReviewCandidate {
                         path: path.clone(),
                         span: scope.start..scope.end,
@@ -1886,6 +2564,18 @@ impl Evidence {
                     };
                     helpers.push(candidate);
                     helper_count += 1;
+                    covered.extend(literals);
+                    other_calls += usize::from(!needed);
+                } else {
+                    self.review_omitted += 1;
+                    if other_calls == 2 {
+                        self.messages.push(format!(
+                            "review_helper {path}:{}-{} (candidate; narrower read available)",
+                            scope.start + 1,
+                            scope.end
+                        ));
+                        other_calls += 1;
+                    }
                 }
             }
             let body = format!(
@@ -1909,8 +2599,8 @@ impl Evidence {
                     {
                         continue;
                     }
-                    if let Some(scope) = Scope::parse(&source, &borrowed, ext)
-                        .into_iter()
+                    if let Some(scope) = scopes
+                        .iter()
                         .find(|s| s.open == n && !s.function && s.end - s.start <= 96)
                     {
                         helpers.push(ReviewCandidate {
@@ -1949,7 +2639,7 @@ impl Evidence {
         }
         self.review_helpers = helper_count;
         self.review_constants = constants;
-        self.messages.push("review links are lexical; related tests are not proof of coverage or absence; omitted scopes are not pending".into());
+        self.messages.push("review links are lexical; related tests are not proof of coverage or absence; resume only pending source".into());
         Ok(())
     }
     fn select_discovery(
@@ -2173,7 +2863,19 @@ impl Evidence {
             }
         }
         self.select_discovery(&tracked, session.as_deref(), repeat);
-        let units = self.units();
+        let mut units = self.units();
+        if self.review_active && !self.requirements.is_empty() {
+            units.sort_by_cached_key(|(path, rows, _)| {
+                std::cmp::Reverse(
+                    self.requirements
+                        .literal_hits(
+                            rows.clone()
+                                .filter_map(|row| self.files[path].get(row).map(String::as_str)),
+                        )
+                        .len(),
+                )
+            });
+        }
         let mut selected: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
         for (path, range, _) in &units {
             selected
@@ -2215,7 +2917,7 @@ impl Evidence {
                 "# rank=bm25 candidates=captured (not an absence proof)\n".to_owned()
             } else {
                 String::new()
-            } + &if self.scope_limited > 0 {
+            } + &self.evidence_omission_footer() + &if self.scope_limited > 0 {
                 format!(
                     "# scope_limited={} (local scopes; not full functions)\n",
                     self.scope_limited
@@ -2407,6 +3109,14 @@ impl Evidence {
             history: self.history,
         }
     }
+    fn evidence_omission_footer(&self) -> String {
+        if self.evidence_unselected == 0 {
+            String::new()
+        } else {
+            format!("# evidence unselected={} (not pending; narrow the search or read a hinted range)\n", self.evidence_unselected)
+        }
+    }
+
     pub fn render(
         mut self,
         tokenizer: &tiktoken_rs::CoreBPE,
@@ -2448,7 +3158,7 @@ impl Evidence {
                             .join("; ")
                     )
                 }
-            ) + &if self.scope_limited > 0 {
+            ) + &self.evidence_omission_footer() + &if self.scope_limited > 0 {
                 format!(
                     "# scope_limited={} (local scopes; not full functions)\n",
                     self.scope_limited
@@ -2512,7 +3222,7 @@ impl Evidence {
                 "# scope=heuristic deferred={} errors={errors} capture_omitted={}\n",
                 deferred.len(),
                 self.capture_omitted
-            );
+            ) + &self.evidence_omission_footer();
             if self.scope_limited > 0 {
                 suffix.push_str(&format!(
                     "# scope_limited={} (local scopes; not full functions)\n",

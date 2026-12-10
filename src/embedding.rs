@@ -1,6 +1,14 @@
 //! Optional offline candidate discovery. Only an explicit local Unix socket is used.
 use crate::{cli::Args, search::Line};
 use std::{collections::BTreeMap, fs, io, path::Path, sync::Arc};
+
+pub fn validate_query(query: &str) -> Result<(), &'static str> {
+    if query.len() > 4096 || crate::rank::tokens(query).is_empty() {
+        return Err("semantic_query needs searchable text of at most 4096 bytes");
+    }
+    Ok(())
+}
+
 pub struct Candidates {
     pub lines: Vec<Line>,
     pub ranks: BTreeMap<String, usize>,
@@ -16,7 +24,7 @@ impl Client {
             time::Duration,
         };
         let Some(socket) = std::env::var_os("JRG_EMBEDDING_SOCKET") else {
-            return Ok(None);
+            return Err(io::Error::other("embedding socket not configured"));
         };
         let mut overrides = ignore::overrides::OverrideBuilder::new(std::env::current_dir()?);
         for glob in &args.globs {
@@ -75,10 +83,7 @@ impl Client {
     }
     #[cfg(not(unix))]
     pub fn search(_args: &Args, _query: &str) -> io::Result<Option<Candidates>> {
-        if std::env::var_os("JRG_EMBEDDING_SOCKET").is_some() {
-            return Err(io::Error::other("Unix sockets unavailable"));
-        }
-        Ok(None)
+        Err(io::Error::other("Unix sockets unavailable"))
     }
     fn decode(data: &str, allowed: &BTreeMap<String, String>) -> io::Result<Candidates> {
         let value: serde_json::Value = serde_json::from_str(data)?;

@@ -190,7 +190,7 @@ impl Server {
         }
         if let Some(n) = input.get("discovery_limit") {
             if args.rank_query.is_none() {
-                return Err("discovery_limit needs rank_query".into());
+                return Err("discovery_limit needs rank_query; add a searchable rank_query or omit discovery_limit".into());
             }
             args.discovery_limit = Some(
                 n.as_u64()
@@ -259,6 +259,7 @@ impl Server {
                         "patterns",
                         "paths",
                         "intent",
+                        "semantic_query",
                         "regex",
                         "case_insensitive",
                         "context",
@@ -290,17 +291,25 @@ impl Server {
                 if let Some(intent) = search.get("intent") {
                     let intent = intent
                         .as_str()
-                        .filter(|v| ["locate", "explain", "review"].contains(v))
-                        .ok_or("intent must be locate, explain or review")?;
+                        .filter(|v| ["locate", "explain", "review", "evidence"].contains(v))
+                        .ok_or("intent must be locate, explain, review or evidence")?;
                     argv.extend(["--intent".into(), intent.into()]);
+                }
+                if let Some(query) = search.get("semantic_query") {
+                    let query = query.as_str().ok_or("semantic_query must be a string")?;
+                    if search["intent"] != "review" {
+                        return Err("semantic_query requires search.intent=review".into());
+                    }
+                    crate::embedding::validate_query(query)?;
+                    argv.push(format!("--semantic-query={query}"));
                 }
                 if let Some(n) = search.get("context") {
                     let n = n
                         .as_u64()
                         .filter(|n| *n <= 128)
                         .ok_or("context must be 0..128")?;
-                    // Review chooses complete scopes; a line-context hint cannot change them.
-                    if search["intent"] != "review" {
+                    // Scope-based intents choose their own context.
+                    if !matches!(search["intent"].as_str(), Some("review" | "evidence")) {
                         argv.extend(["--context".into(), n.to_string()]);
                     }
                 }
@@ -452,21 +461,50 @@ impl Server {
     fn schema(&self) -> Value {
         let search = json!({"type":"object","additionalProperties":false,"required":["patterns"],"properties":{
             "patterns":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"string"},"description":"Required literal source strings; use regex=true for regular expressions. Not a top-level query."},"paths":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"string"},"description":"Existing files/directories relative to the configured MCP root. Omit for the root; never send an empty array or guessed filename. Filename filters belong in globs."},
-            "intent":{"type":"string","enum":["locate","explain","review"]},"regex":{"type":"boolean"},"case_insensitive":{"type":"boolean"},"full_scope":{"type":"boolean"},"context":{"type":"integer","minimum":0,"maximum":128,"description":"Extra lines for locate/explain. Omit for review: valid values are accepted but ignored because review selects source scopes."},"globs":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"string"}}}});
-        let read = json!({"type":"object","additionalProperties":false,"required":["path","start","end"],"description":"Exact required/missing span from returned paths/line hints; avoid guessed large chunks. Preserve required conditions/tests.","properties":{"path":{"type":"string"},"start":{"type":"integer","minimum":1},"end":{"type":"integer","minimum":1}}});
+            "intent":{"type":"string","enum":["locate","explain","review","evidence"],"description":"evidence groups known lexical scopes and named tests; review finds related scopes; explain retrieves a definition; locate finds isolated matches."},
+            "semantic_query":{"type":"string","minLength":1,"maxLength":4096,"description":"Review only. Add local embedding candidates for natural-language meaning or paraphrases beyond lexical matches. Omit for literals, identifiers and normalization."},
+            "regex":{"type":"boolean"},"case_insensitive":{"type":"boolean"},"full_scope":{"type":"boolean"},"context":{"type":"integer","minimum":0,"maximum":128,"description":"Extra lines for locate/explain. Omit for review or evidence."},"globs":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"string"}}}});
+        let read = json!({"type":"object","additionalProperties":false,"required":["path","start","end"],"description":"Exact missing span from a returned line hint. For a known function or test name, use scoped search first. Batch independent missing ranges.","properties":{"path":{"type":"string"},"start":{"type":"integer","minimum":1},"end":{"type":"integer","minimum":1}}});
         let requirement = json!({"type":"object","additionalProperties":false,"required":["id","description","patterns"],"properties":{
             "id":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},"description":{"type":"string","minLength":1,"maxLength":160},
             "patterns":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"string","minLength":1,"maxLength":128}}}});
-        let mut schema = json!({"tools":[{"name":"retrieve","description":include_str!("mcp_retrieve_description.txt").trim(),"inputSchema":{"type":"object","additionalProperties":false,"required":["operations"],"properties":{"operations":{"type":"array","maxItems":64,"items":{"oneOf":[{"type":"object","required":["search"],"additionalProperties":false,"properties":{"search":search}},{"type":"object","required":["read"],"additionalProperties":false,"properties":{"read":read}}]}},"requirements":{"type":"array","minItems":1,"maxItems":16,"items":requirement,"description":"Requested item checklist with original-source case-sensitive literal patterns (not regex or normalized). Explicit operations only; statuses must fit budget or request fails before execution."},"rank_query":{"type":"string","description":"Optional BM25 relevance query for this entire batch, not the retrieval pattern. Needs a searchable term."},"discovery_limit":{"type":"integer","minimum":0,"maximum":256,"description":"Per broad locate operation BM25 top passages, default12; 0 disables cutoff. Never limits read or explain."},"max_tokens":{"type":"integer","minimum":64,"maximum":26000,"description":"This result only. Scope first; check omissions and outer truncation."},"repeat":{"type":"boolean","description":"Re-emit seen source on this exact scope if lost or needed again; normal rereads suppress seen rows."},"resume":{"type":"boolean","description":"Empty operations resumes pending rows, not unselected/scope_limited hints."}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}}]});
+        let input_schema = json!({
+            "type":"object", "additionalProperties":false, "required":["operations"],
+            "dependentRequired":{"discovery_limit":["rank_query"]},
+            "properties":{
+                "operations":{"type":"array","maxItems":64,"items":{"oneOf":[
+                    {"type":"object","required":["search"],"additionalProperties":false,"properties":{"search":search}},
+                    {"type":"object","required":["read"],"additionalProperties":false,"properties":{"read":read}}
+                ]}},
+                "requirements":{"type":"array","minItems":1,"maxItems":16,"items":requirement,
+                    "description":"Optional evidence map for known source anchors. Omit for discovery or raw range reads. Every item requires id, description (short evidence goal), and patterns (case-sensitive literals). Explicit operations only; statuses must fit the budget."},
+                "rank_query":{"type":"string","description":"Batch-wide BM25 relevance query with a searchable term. Required when discovery_limit is set. Search patterns still determine lexical matches."},
+                "discovery_limit":{"type":"integer","minimum":0,"maximum":256,
+                    "description":"Requires rank_query. Usually omit for 12 passages per ranked broad locate; 0 disables this cutoff. No effect on read or explain."},
+                "max_tokens":{"type":"integer","minimum":64,"maximum":26000,"description":"This result only. Scope first; check omissions and outer truncation."},
+                "repeat":{"type":"boolean","description":"Re-emit seen source on this exact scope if lost or needed again; normal rereads suppress seen rows."},
+                "resume":{"type":"boolean","description":"Empty operations resumes pending rows, not unselected/scope_limited hints."}
+            }
+        });
+        let mut schema = json!({"tools":[{"name":"retrieve","description":include_str!("mcp_retrieve_description.txt").trim(),"inputSchema":input_schema,"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}}]});
         schema["tools"][0]["inputSchema"]["examples"] = json!([
             {"operations":[{"search":{"intent":"locate","patterns":["identifier"],"paths":["."]}}]},
-            {"operations":[{"search":{"intent":"review","patterns":["identifier"],"paths":["src"]}}]},
+            {"operations":[{"search":{"intent":"review","patterns":["fn identifier"],"paths":["src/lib.rs"]}},
+                {"search":{"intent":"review","patterns":["fn test_identifier"],"paths":["tests/example.rs"]}}],
+                "requirements":[{"id":"R1","description":"Verify the definition and assertion","patterns":["fn identifier","fn test_identifier"]}]},
+            {"operations":[{"search":{"intent":"locate","patterns":["identifier"],"paths":["src"]}}],
+                "rank_query":"identifier", "discovery_limit":6},
             {"operations":[{"read":{"path":"src/lib.rs","start":1,"end":1}}]}
         ]);
         schema["tools"][0]["inputSchema"]["properties"]["history_mode"] =
             json!({"type":"string","enum":["auto","record","off"]});
         schema["tools"][0]["inputSchema"]["properties"]["context_id"] =
             json!({"type":"string","minLength":1,"maxLength":128});
+        // In a history-disabled session these tools always fail. Do not send
+        // their schemas (or duplicated server instructions) to the model.
+        if crate::history::effective_mode(self.args.history_mode) == crate::history::Mode::Off {
+            return schema;
+        }
         let tools = schema["tools"].as_array_mut().unwrap();
         tools.push(json!({"name":"feedback","description":"Report helpful/not_helpful/unknown for an emitted jrg result. This records an agent report, never a human confirmation. Retry with the same event_id for idempotence.","inputSchema":{"type":"object","additionalProperties":false,"required":["request_id","result_id","label","event_id"],"properties":{"request_id":{"type":"string"},"result_id":{"type":"string"},"label":{"type":"string","enum":["helpful","not_helpful","unknown"]},"event_id":{"type":"string"},"context_id":{"type":"string"}}},"annotations":{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}}));
         tools.push(json!({"name":"history","description":"Inspect local search history within the configured root. No source bodies are stored. show requires request_id.","inputSchema":{"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"type":"string","enum":["list","show","status"]},"request_id":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":100}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}}));

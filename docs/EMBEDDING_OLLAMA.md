@@ -1,6 +1,6 @@
 # Mac/Codex のローカル埋め込み検索
 
-この設定は、Mac 上の Ollama にあるテキスト専用の8ビット版 `embeddinggemma-2:270m-q8_0-text` を、jrg の `review` 検索から使う。初回は `ollama pull embeddinggemma-2:270m-q8_0-text` でモデルを用意する。
+この設定は、Mac 上の Ollama にあるテキスト専用の8ビット版 `embeddinggemma-2:270m-q8_0-text` を、jrg の `review` で意味検索を明示した場合に使う。MCPの `search.semantic_query` またはCLIの `--semantic-query` に調査内容を指定する。初回は `ollama pull embeddinggemma-2:270m-q8_0-text` でモデルを用意する。
 
 ## 起動とモデルの保持
 
@@ -24,6 +24,8 @@ Ollama に送るのは localhost 内の埋め込み要求だけ。`runtime.jsonl
 モデルの設定は jrg のブリッジ内にあり、保持時間の指定は jrg 自身が送る要求に適用される。
 
 ## 実機確認
+
+2026-12-10のリリースビルド比較では、全角 `ＡＰＩ鍵` を含む1文書の `review` を各5回実行し、必要な原文を両版で取得した。Ollamaへの埋め込み要求は5回→0回、所要時間の中央値は295→209 ms、返却本文はo200k換算で204→142トークン。モデルと文書ベクトルをウォームアップしたMCP単体の比較。別の日本語の言い換えを `semantic_query` で指定すると、Ollamaへの要求1回で、字句一致しない原文候補を取得した。
 
 2026-10-18 に Python の埋め込みテスト9件と Rust semantic テスト3件が通過した。Codex の実際の `jrg.retrieve` は `embedding=google/embeddinggemma-2` を返した。`runtime.jsonl` の 05:16:47 UTC の検索記録では、7チャンクの文書ベクトルがキャッシュ済みで、クエリ1件だけを埋め込み、合計約24msだった。別の 04:45:19 UTC の実検索では7文書を埋め込み、モデルの `load_duration` は約0.71秒だった。
 

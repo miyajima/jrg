@@ -50,7 +50,8 @@ fn main() -> ExitCode {
     } else if args.batch.is_some()
         || args.session.is_some()
         || args.rank_query.is_some()
-        || args.intent == cli::Intent::Review
+        || args.semantic_query.is_some()
+        || matches!(args.intent, cli::Intent::Review | cli::Intent::Evidence)
     {
         batch::run(&args)
     } else {

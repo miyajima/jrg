@@ -29,6 +29,9 @@ pub struct Analysis {
     pub spans: Vec<Span>,
     pub predicates: Vec<Predicate>,
     pub anchors: Vec<Anchor>,
+    pub calls: Vec<(usize, String)>,
+    pub macro_calls: Vec<(usize, String)>,
+    pub assertions: Vec<std::ops::Range<usize>>,
 }
 impl Analysis {
     pub fn get(source: &str, extension: &str) -> Option<std::sync::Arc<Self>> {
@@ -50,10 +53,70 @@ impl Analysis {
         let mut spans = Vec::new();
         let mut predicates = Vec::new();
         let mut anchors = Vec::new();
+        let mut calls = Vec::new();
+        let mut macro_calls = Vec::new();
+        let mut assertions = Vec::new();
         for node in root.dfs() {
             let kind = node.kind();
             if kind == "ERROR" || node.is_missing() {
                 return None;
+            }
+            // Rust assertion arguments are token trees, not call expressions.
+            // The adjacent identifier and parenthesized argument tree give a
+            // test-link hint without treating quoted names as calls.
+            if extension == "rs" && kind == "token_tree" {
+                let mut previous = None;
+                for child in node.children().filter(|child| child.is_named()) {
+                    if child.kind() == "token_tree"
+                        && child.text().starts_with('(')
+                        && let Some(reference) = previous.take()
+                    {
+                        macro_calls.push(reference);
+                    }
+                    previous = (child.kind() == "identifier")
+                        .then(|| (child.start_pos().line(), child.text().into_owned()));
+                }
+            }
+            if kind == "assert_statement"
+                || (kind == "macro_invocation"
+                    && node.field("macro").is_some_and(|name| {
+                        name.text()
+                            .rsplit("::")
+                            .next()
+                            .is_some_and(|part| part == "assert" || part.starts_with("assert_"))
+                    }))
+                || (matches!(kind.as_ref(), "call" | "call_expression")
+                    && node.field("function").is_some_and(|callee| {
+                        let text = callee.text();
+                        text == "assert"
+                            || text.starts_with("assert.")
+                            || text.starts_with("assert_")
+                            || text == "expect"
+                            || text.ends_with(".raises")
+                    }))
+            {
+                let end = node.end_pos();
+                assertions
+                    .push(node.start_pos().line()..end.line() + usize::from(end.column(&node) > 0));
+            }
+            if matches!(kind.as_ref(), "call" | "call_expression")
+                && let Some(callee) = node.field("function")
+            {
+                let callee = callee.field("function").unwrap_or(callee);
+                let name = callee
+                    .field("name")
+                    .or_else(|| callee.field("field"))
+                    .or_else(|| callee.field("property"))
+                    .or_else(|| callee.field("attribute"))
+                    .unwrap_or(callee);
+                let text = name.text();
+                if !text.is_empty()
+                    && text
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || c == '_' || c == '$')
+                {
+                    calls.push((node.start_pos().line(), text.into_owned()));
+                }
             }
             if matches!(
                 kind.as_ref(),
@@ -250,6 +313,9 @@ impl Analysis {
             spans,
             predicates,
             anchors,
+            calls,
+            macro_calls,
+            assertions,
         })
     }
 }

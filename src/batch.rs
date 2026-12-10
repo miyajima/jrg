@@ -3,7 +3,7 @@ use crate::{
     blocks::{Capture, Evidence},
     cli::Args,
 };
-use clap::CommandFactory;
+use clap::{CommandFactory, ValueEnum};
 use serde_json::Value;
 use std::{
     error::Error,
@@ -49,6 +49,7 @@ pub fn execute(
     mut metadata: Option<&mut dyn FnMut(Value)>,
 ) -> Result<u8, Box<dyn Error>> {
     let history_input = value.clone();
+    args.validate_semantic_query().map_err(invalid)?;
     let requirements = crate::requirements::Requirements::parse(
         value.as_ref().and_then(|v| v.get("requirements")),
         args.max_tokens as usize,
@@ -60,15 +61,14 @@ pub fn execute(
     {
         return Err(invalid("--rank-query needs at least one searchable term").into());
     }
-    if args.intent == crate::cli::Intent::Review
+    if matches!(args.intent, crate::cli::Intent::Review | crate::cli::Intent::Evidence)
         && (!args.smart
             || !args.block_context
             || !matches!(args.encoding, crate::cli::Encoding::Utf8)
             || args.max_tokens < 128)
     {
-        return Err(
-            invalid("review needs smart UTF-8 scopes, no explicit context, budget >=128").into(),
-        );
+        let intent = args.intent.to_possible_value().unwrap();
+        return Err(invalid(&format!("{} needs smart UTF-8 scopes, no explicit context, budget >=128", intent.get_name())).into());
     }
     let mut session = args
         .session
@@ -120,6 +120,10 @@ pub fn execute(
                 let scope_explicit = matches.value_source("explain_scope")
                     == Some(clap::parser::ValueSource::CommandLine);
                 let mut inner = Args::prepared(&matches);
+                if let Err(message) = inner.validate_semantic_query() {
+                    prepared.push(Operation::Error(message.into()));
+                    continue;
+                }
                 if !scope_explicit {
                     inner.explain_scope = args.explain_scope;
                 }
@@ -146,14 +150,15 @@ pub fn execute(
                     prepared.push(Operation::Error("batch search needs numbered content search, no nested batches or machine modes; --rank-query belongs on the outer command".into()));
                     continue;
                 }
-                if inner.intent == crate::cli::Intent::Review
+                if matches!(inner.intent, crate::cli::Intent::Review | crate::cli::Intent::Evidence)
                     && (!inner.block_context
                         || !matches!(inner.encoding, crate::cli::Encoding::Utf8)
                         || args.max_tokens < 128)
                 {
-                    prepared.push(Operation::Error(
-                        "review needs UTF-8 scopes, no explicit context, budget >=128".into(),
-                    ));
+                    let intent = inner.intent.to_possible_value().unwrap();
+                    prepared.push(Operation::Error(format!(
+                        "{} needs UTF-8 scopes, no explicit context, budget >=128", intent.get_name()
+                    )));
                     continue;
                 }
                 let (patterns, paths) = inner.inputs(true);
@@ -196,10 +201,11 @@ pub fn execute(
         }
     } else if !args.resume {
         let mut inner = args.clone();
-        if args.intent == crate::cli::Intent::Review {
+        if matches!(args.intent, crate::cli::Intent::Review | crate::cli::Intent::Evidence) {
             let (patterns, paths) = args.inputs(true);
             if paths.iter().any(|p| p == Path::new("-")) {
-                return Err(invalid("review cannot read stdin").into());
+                let intent = args.intent.to_possible_value().unwrap();
+                return Err(invalid(&format!("{} cannot read stdin", intent.get_name())).into());
             }
             inner.pattern = None;
             inner.patterns = patterns;
@@ -231,6 +237,7 @@ pub fn execute(
                     Capture::preview_for(
                         args.rank_query
                             .as_deref()
+                            .or(inner.semantic_query.as_deref())
                             .unwrap_or(&inner.patterns.join(" ")),
                     )
                 } else {
@@ -255,7 +262,7 @@ pub fn execute(
                         }
                         if inner.intent == crate::cli::Intent::Review {
                             evidence
-                                .review(&inner, capture, session.as_ref(), args.repeat)
+                                .review(&inner, capture, session.as_ref(), args.repeat, code != 2)
                                 .map_err(Into::into)
                         } else {
                             evidence.search(&inner, capture).map_err(Into::into)

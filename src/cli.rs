@@ -29,6 +29,7 @@ pub enum Intent {
     Locate,
     Explain,
     Review,
+    Evidence,
 }
 
 #[derive(Clone, Copy, PartialEq, ValueEnum)]
@@ -72,6 +73,9 @@ pub struct Args {
     /// 文字列検索の候補をこのクエリとのBM25関連度で並べる（意味検索ではない）
     #[arg(long, requires = "smart", conflicts_with = "mcp")]
     pub rank_query: Option<String>,
+    /// 自然文から字句一致で拾えない候補をローカル埋め込みで補う（reviewのみ）
+    #[arg(long, requires = "smart", conflicts_with_all = ["batch", "mcp", "resume"])]
+    pub semantic_query: Option<String>,
     /// 広いlocate検索のBM25上位候補数（既定12、0で無制限）。read/explainは対象外
     #[arg(long, requires = "rank_query", value_parser = clap::value_parser!(u16).range(0..=256))]
     pub discovery_limit: Option<u16>,
@@ -190,14 +194,28 @@ pub struct Args {
 }
 
 impl Args {
+    pub fn validate_semantic_query(&self) -> Result<(), &'static str> {
+        if let Some(query) = &self.semantic_query {
+            if self.intent != Intent::Review {
+                return Err("semantic_query requires review");
+            }
+            crate::embedding::validate_query(query)?;
+        }
+        Ok(())
+    }
+
     pub fn prepared(matches: &clap::ArgMatches) -> Self {
         use clap::{FromArgMatches, parser::ValueSource};
         let mut args = Self::from_arg_matches(matches).unwrap();
         let explicit_context = ["context", "before_context", "after_context"]
             .iter()
             .any(|name| matches.value_source(name) == Some(ValueSource::CommandLine));
-        if matches!(args.intent, Intent::Explain | Intent::Review) && !explicit_context {
-            args.context = 3;
+        if matches!(args.intent, Intent::Explain | Intent::Review | Intent::Evidence)
+            && !explicit_context
+        {
+            if args.intent != Intent::Evidence {
+                args.context = 3;
+            }
             args.block_context = args.smart;
         }
         if args.intent == Intent::Review
@@ -216,7 +234,7 @@ impl Args {
             args.snippet_chars = 320;
         }
         if args.smart && matches.value_source("max_tokens") != Some(ValueSource::CommandLine) {
-            if args.batch.is_some() || args.resume || args.intent == Intent::Review {
+            if args.batch.is_some() || args.resume || matches!(args.intent, Intent::Review | Intent::Evidence) {
                 args.max_tokens = 24000;
             } else if args.block_context {
                 args.max_tokens = 16000;

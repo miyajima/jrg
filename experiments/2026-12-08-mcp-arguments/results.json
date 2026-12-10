@@ -1,0 +1,4338 @@
+{
+  "runs": [
+    {
+      "arm": "candidate",
+      "cohort": "four",
+      "label": "four-candidate-1",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "returncode": 0,
+      "seconds": 90.332,
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "usage": [
+        {
+          "input_tokens": 195709,
+          "cached_input_tokens": 153856,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 2864,
+          "reasoning_output_tokens": 266
+        }
+      ],
+      "tools": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "locate",
+                  "patterns": [
+                    "cargo install"
+                  ],
+                  "globs": [
+                    "README.md"
+                  ],
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "patterns": [
+                    "rg_eligible",
+                    "history_mode",
+                    "canonicalize"
+                  ],
+                  "globs": [
+                    "*.rs"
+                  ],
+                  "context": 1
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R1",
+                "description": "README source install command",
+                "patterns": [
+                  "cargo install"
+                ]
+              },
+              {
+                "id": "R2",
+                "description": "Full rg eligibility guard and caller",
+                "patterns": [
+                  "rg_eligible"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "MCP path parsing and boundary checks",
+                "patterns": [
+                  "canonicalize"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "MCP history accepted values, default and precedence",
+                "patterns": [
+                  "history_mode"
+                ]
+              }
+            ],
+            "rank_query": "rg_eligible history_mode canonicalize cargo install",
+            "max_tokens": 4200
+          },
+          "output_chars": 6580,
+          "search_ops": 2,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "./README.md",
+            "./src/main.rs",
+            "./src/blocks.rs",
+            "./src/smart.rs",
+            "./src/mcp.rs",
+            "./src/batch.rs",
+            "./src/cli.rs",
+            "./src/history_runtime.rs",
+            "./tests/history.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "README.md"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "cargo install --path . --locked"
+                  ],
+                  "context": 3
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/smart.rs"
+                  ],
+                  "intent": "explain",
+                  "patterns": [
+                    "pub fn rg_eligible"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "canonicalize",
+                    "validate_path",
+                    "resolve_path",
+                    "strip_prefix",
+                    "is_file",
+                    "is_dir",
+                    "history_mode"
+                  ],
+                  "context": 2
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R1",
+                "description": "README source install section",
+                "patterns": [
+                  "cargo install --path . --locked"
+                ]
+              },
+              {
+                "id": "R2",
+                "description": "Full rg eligibility guard covering all args and paths",
+                "patterns": [
+                  "pub fn rg_eligible"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "MCP path validator and return",
+                "patterns": [
+                  "canonicalize",
+                  "starts_with",
+                  "strip_prefix",
+                  "is_file"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "MCP history validation and precedence",
+                "patterns": [
+                  "let requested = match mode.as_str()",
+                  "args.history_mode = match args.history_mode"
+                ]
+              }
+            ],
+            "max_tokens": 7000
+          },
+          "output_chars": 4347,
+          "search_ops": 3,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "README.md",
+            "src/smart.rs",
+            "src/mcp.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=24 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "read.path",
+                    "search.paths",
+                    "args.history_mode = match args.history_mode",
+                    "strip_prefix"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/history.rs"
+                  ],
+                  "intent": "explain",
+                  "patterns": [
+                    "fn effective_mode"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "MCP root",
+                    "path is outside",
+                    "history_mode",
+                    "--engine",
+                    "path must be a regular file or directory"
+                  ],
+                  "context": 1
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R3",
+                "description": "MCP path validator with search and read callers",
+                "patterns": [
+                  "read.path",
+                  "search.paths",
+                  "strip_prefix",
+                  "path must be a regular file or directory"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "MCP request history precedence and effective mode",
+                "patterns": [
+                  "args.history_mode = match args.history_mode",
+                  "fn effective_mode"
+                ]
+              },
+              {
+                "id": "T",
+                "description": "Related MCP validation and rg engine tests",
+                "patterns": [
+                  "history_mode",
+                  "--engine",
+                  "outside root"
+                ]
+              }
+            ],
+            "max_tokens": 11600
+          },
+          "output_chars": 18194,
+          "search_ops": 3,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": true,
+          "retrieved_paths": [
+            "src/mcp.rs",
+            "src/history.rs",
+            "./tests/history.rs",
+            "./tests/smart.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=33 pending=0 partial=0 changed=0 untracked=0",
+            "# bundle source=3 tests=2 helpers=1 omitted=42 (heuristic; not proof)",
+            "# review_files selected=4 omitted=14 preview_omitted=559 (not pending)"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/cli.rs",
+                  "start": 47,
+                  "end": 50
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/cli.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "pub no_normalize",
+                    "pub regex",
+                    "pub pattern:",
+                    "pub patterns:",
+                    "pub column",
+                    "pub json",
+                    "pub count",
+                    "pub files_with_matches",
+                    "pub quiet",
+                    "pub only_matching",
+                    "pub invert_match",
+                    "pub color",
+                    "pub encoding"
+                  ],
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/batch.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "is_file()",
+                    "read.path",
+                    "batch read",
+                    "File::open"
+                  ],
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "set_current_dir",
+                    "with_current_dir",
+                    "fn retrieve",
+                    "run_batch"
+                  ],
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/retrieval.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "stdin is not a source path",
+                    "path escapes configured MCP root",
+                    "invalid read.path",
+                    "invalid search.paths",
+                    "search.paths must contain",
+                    "symlink"
+                  ],
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/history.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "--history-mode",
+                    "history_mode must be"
+                  ],
+                  "context": 1
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R2",
+                "description": "Exact option names and pattern sources",
+                "patterns": [
+                  "pub no_normalize",
+                  "pub patterns:",
+                  "pub files_with_matches",
+                  "pub encoding"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "MCP path handoff and path tests",
+                "patterns": [
+                  "run_batch",
+                  "read.path",
+                  "invalid search.paths",
+                  "path escapes configured MCP root"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "CLI mode default and tests",
+                "patterns": [
+                  "default_value = \"auto\"",
+                  "--history-mode"
+                ]
+              }
+            ],
+            "max_tokens": 6300
+          },
+          "output_chars": 4828,
+          "search_ops": 5,
+          "read_ops": 1,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/cli.rs",
+            "tests/history.rs",
+            "src/batch.rs",
+            "src/mcp.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=2 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "self.plan(",
+                    "crate::batch",
+                    "path escapes configured MCP root",
+                    "stdin is not a source path",
+                    "#[test]"
+                  ],
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "src/batch.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "\"read\"",
+                    "parse_read",
+                    "read_range"
+                  ],
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "globs": [
+                    "tests/*.rs"
+                  ],
+                  "patterns": [
+                    "--mcp",
+                    "escapes configured MCP root",
+                    "stdin is not a source path",
+                    "history_mode must be auto"
+                  ],
+                  "context": 1
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 53,
+                  "end": 70
+                }
+              },
+              {
+                "read": {
+                  "path": "src/main.rs",
+                  "start": 85,
+                  "end": 92
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R2",
+                "description": "Eligibility call site",
+                "patterns": [
+                  "smart::rg_eligible"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "MCP path rejection and execution root",
+                "patterns": [
+                  "path escapes configured MCP root",
+                  "stdin is not a source path",
+                  "set_current_dir",
+                  "self.plan("
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "Relevant tests for MCP requests",
+                "patterns": [
+                  "--mcp",
+                  "history_mode must be auto"
+                ]
+              }
+            ],
+            "rank_query": "MCP root path escape symlink MCP history mode",
+            "max_tokens": 5800
+          },
+          "output_chars": 4178,
+          "search_ops": 3,
+          "read_ops": 2,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/main.rs",
+            "src/mcp.rs",
+            "./tests/history.rs",
+            "./tests/mcp.rs",
+            "src/batch.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=22 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "intent": "review",
+                  "patterns": [
+                    "symlink",
+                    "escape",
+                    "history",
+                    "outside",
+                    "invalid",
+                    "must be",
+                    "stdin",
+                    "relative"
+                  ]
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 522,
+                  "end": 524
+                }
+              },
+              {
+                "read": {
+                  "path": "src/batch.rs",
+                  "start": 170,
+                  "end": 199
+                }
+              },
+              {
+                "search": {
+                  "paths": [
+                    "tests/smart.rs"
+                  ],
+                  "intent": "locate",
+                  "patterns": [
+                    "symlink",
+                    "--no-normalize",
+                    "--encoding",
+                    "--only-matching",
+                    "--column",
+                    "--color"
+                  ],
+                  "context": 1
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R2",
+                "description": "Tests of eligibility options",
+                "patterns": [
+                  "--no-normalize",
+                  "--only-matching"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "MCP path tests and read handoff",
+                "patterns": [
+                  "symlink",
+                  "escape",
+                  "outside",
+                  "stdin"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "History validation tests in MCP",
+                "patterns": [
+                  "history_mode",
+                  "--history-mode"
+                ]
+              }
+            ],
+            "max_tokens": 6500
+          },
+          "output_chars": 11136,
+          "search_ops": 2,
+          "read_ops": 2,
+          "embedding_skipped": false,
+          "embedding_candidate": true,
+          "retrieved_paths": [
+            "tests/mcp.rs",
+            "src/batch.rs",
+            "src/mcp.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=4 pending=0 partial=0 changed=0 untracked=0",
+            "# bundle source=0 tests=6 helpers=2 omitted=4 (heuristic; not proof)",
+            "# review_files selected=1 omitted=0 preview_omitted=82 (not pending)"
+          ]
+        }
+      ],
+      "failures": [],
+      "answer_present": true,
+      "binary_sha256": "42f308eda551ac5deaa5ed48ef8f62ecd819a89dbcd8f6d48905763cf5b024a6",
+      "counts": {
+        "label": "four-candidate-1",
+        "exit": 0,
+        "elapsed_s": 90.332,
+        "usage": {
+          "input_tokens": 195709,
+          "cached_input_tokens": 153856,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 2864,
+          "reasoning_output_tokens": 266
+        },
+        "answer_present": true,
+        "retrieve_calls": 6,
+        "rg_calls": 0,
+        "other_shell_calls": 0,
+        "search_operations": 18,
+        "explicit_read_operations": 5,
+        "resume_requests": 0,
+        "repeat_requests": 0,
+        "returned_characters": 49263,
+        "embedding_bypasses": 0,
+        "embedding_searches": 2,
+        "embedding_api_calls": 6,
+        "binary_sha256": "42f308eda551ac5deaa5ed48ef8f62ecd819a89dbcd8f6d48905763cf5b024a6",
+        "session_total_tokens": 198573,
+        "uncached_input_tokens": 41853,
+        "mcp_body_tokens_o200k": 14048,
+        "review_operations": 2
+      },
+      "mcp_calls": [
+        {
+          "body_tokens_o200k": 1970,
+          "body_bytes": 6594,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1274,
+          "body_bytes": 4351,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 4708,
+          "body_bytes": 18194,
+          "reviews": [
+            {
+              "paths": [
+                "src/mcp.rs"
+              ],
+              "patterns": [
+                "read.path",
+                "search.paths",
+                "args.history_mode = match args.history_mode",
+                "strip_prefix"
+              ],
+              "globs": [],
+              "full_scope": false
+            }
+          ],
+          "status": "completed",
+          "error": null,
+          "excerpts": 1
+        },
+        {
+          "body_tokens_o200k": 1681,
+          "body_bytes": 5482,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1217,
+          "body_bytes": 4178,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 3198,
+          "body_bytes": 11140,
+          "reviews": [
+            {
+              "paths": [
+                "tests/mcp.rs"
+              ],
+              "patterns": [
+                "symlink",
+                "escape",
+                "history",
+                "outside",
+                "invalid",
+                "must be",
+                "stdin",
+                "relative"
+              ],
+              "globs": [],
+              "full_scope": false
+            }
+          ],
+          "status": "completed",
+          "error": null,
+          "excerpts": 2
+        }
+      ],
+      "rg_output_tokens_per_call_o200k": [],
+      "embedding_events": [
+        {
+          "event": "bridge_ready",
+          "model": "google/embeddinggemma-2",
+          "provider_model": "embeddinggemma-2:270m-q8_0-text"
+        },
+        {
+          "event": "search",
+          "index_seconds": 8.468290500000876,
+          "seconds": 8.493437375000212,
+          "provider": "ollama",
+          "provider_model": "embeddinggemma-2:270m-q8_0-text",
+          "api_calls": 3,
+          "embedded_inputs": 30
+        },
+        {
+          "event": "search",
+          "index_seconds": 7.617709874997672,
+          "seconds": 7.640829958996619,
+          "provider": "ollama",
+          "provider_model": "embeddinggemma-2:270m-q8_0-text",
+          "api_calls": 3,
+          "embedded_inputs": 26
+        }
+      ],
+      "completed_item_types": [
+        "agent_message",
+        "mcp_tool_call"
+      ],
+      "answer": "1. READMEのソースインストールコマンドは `cargo install --path . --locked` です。 [README.md:152](README.md:152)\n\n2. `rg_eligible` が `true` になるのは、次の条件をすべて満たすときです。`--regex` または `--no-normalize` が有効で、エンコードは `utf8`。位置引数と `-e` の全パターンに、実際の改行も文字列 `\\n` も含まれません。全パスがファイルまたはディレクトリで、`-` もシンボリックリンクも含みません。`--column`、`--json`、`--count`、`--files-with-matches`、`--quiet`、`--only-matching`、`--invert-match` はすべて無効で、`--color` は `auto` または `never` です。 [src/smart.rs:14](src/smart.rs:14)\n\n3. MCPの `read.path` は文字列、`search.paths` は1〜64個の文字列の配列です。`search.paths` を省略すると `.` を使います。サーバーは設定ルートを正規化してディレクトリであることを確認します。各入力では標準入力を示す `-` を拒否し、相対パスはルートを基準に、絶対パスはその位置から `canonicalize` します。正規化に失敗したパス、リンクの解決後にルート外へ出るパス、通常ファイルとディレクトリのどちらでもないパスは拒否します。検証後、相対入力は入力文字列のまま、絶対入力は正規化済みの絶対パスを返します。 [src/mcp.rs:53](src/mcp.rs:53) · [src/mcp.rs:92](src/mcp.rs:92) · [src/mcp.rs:125](src/mcp.rs:125) · [src/mcp.rs:244](src/mcp.rs:244) · [src/mcp.rs:270](src/mcp.rs:270)\n\n4. `history_mode` に指定できる文字列は `auto`、`record`、`off` です。それ以外の値や文字列以外の型は `history_mode must be auto, record or off` エラーになります。省略時はサーバーの設定を引き継ぎ、起動時の既定値は `auto` です。指定時はサーバーが `off` なら常に `off`、サーバーが `record` でリクエストが `auto` なら `record`、それ以外はリクエストの値が優先されます。実効モードは、環境変数 `JRG_HISTORY` が空白と大文字小文字を無視して `off` なら `off` になります。 [src/mcp.rs:161](src/mcp.rs:161) · [src/cli.rs:49](src/cli.rs:49) · [src/history.rs:570](src/history.rs:570) · [src/history_runtime.rs:50](src/history_runtime.rs:50)\n",
+      "checked_markdown_links": 11,
+      "quality": {
+        "grades": [
+          "pass",
+          "partial",
+          "pass",
+          "pass"
+        ],
+        "notes": [
+          "問2で「パスがシンボリックリンクを含まない」とし、指定パス自体を検査する条件を明確にできなかった。"
+        ]
+      }
+    },
+    {
+      "arm": "candidate",
+      "cohort": "four",
+      "label": "four-candidate-2",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "returncode": 0,
+      "seconds": 100.814,
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "usage": [
+        {
+          "input_tokens": 281013,
+          "cached_input_tokens": 253696,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 3647,
+          "reasoning_output_tokens": 712
+        }
+      ],
+      "tools": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "patterns": [
+                    "cargo install"
+                  ],
+                  "globs": [
+                    "README*"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "rg_eligible",
+                    "history_mode"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "canonicalize",
+                    "strip_prefix"
+                  ],
+                  "intent": "locate",
+                  "globs": [
+                    "**/*mcp*",
+                    "**/mcp/**"
+                  ],
+                  "context": 1
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R1",
+                "description": "README source installation command",
+                "patterns": [
+                  "cargo install"
+                ]
+              },
+              {
+                "id": "R2",
+                "description": "Full ripgrep eligibility guard",
+                "patterns": [
+                  "rg_eligible"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "MCP path validation and relative/absolute returns",
+                "patterns": [
+                  "canonicalize",
+                  "strip_prefix"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "History mode validation, default and precedence",
+                "patterns": [
+                  "history_mode"
+                ]
+              }
+            ],
+            "max_tokens": 6200
+          },
+          "output_chars": 8410,
+          "search_ops": 3,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "./README.md",
+            "./docs/CODEX_RETRIEVAL.md",
+            "./src/mcp.rs",
+            "./src/main.rs",
+            "./src/smart.rs",
+            "./tests/mcp.rs",
+            "./docs/HISTORY.md",
+            "./experiments/2026-10-17-history-feedback-ab/ISSUES.md",
+            "./experiments/2026-10-17-history-feedback-ab/resume_diagnostic.json",
+            "./scripts/benchmark_history.py",
+            "./src/batch.rs",
+            "./src/cli.rs",
+            "./src/history_runtime.rs",
+            "./tests/history.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "patterns": [
+                    "rg_eligible"
+                  ],
+                  "paths": [
+                    "src/smart.rs"
+                  ],
+                  "intent": "explain"
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "canonicalize",
+                    "let mut args = self.args.clone()",
+                    "validate_path",
+                    "relative_path"
+                  ],
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "explain",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "fn effective_mode",
+                    "pub enum Mode"
+                  ],
+                  "globs": [
+                    "**/history.rs",
+                    "**/history/mod.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "rg_eligible",
+                    "encoding",
+                    "stdin",
+                    "outside",
+                    "history_mode",
+                    "history-mode"
+                  ],
+                  "globs": [
+                    "tests/smart.rs",
+                    "tests/mcp.rs",
+                    "tests/history.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R2",
+                "description": "Entire eligibility predicate and helpers",
+                "patterns": [
+                  "rg_eligible"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "Retrieve path canonicalization, relative/absolute returns and validation call sites",
+                "patterns": [
+                  "canonicalize",
+                  "validate_path",
+                  "relative_path"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "Retrieve history override, permitted modes and environment",
+                "patterns": [
+                  "let mut args = self.args.clone()",
+                  "fn effective_mode",
+                  "history_mode"
+                ]
+              }
+            ],
+            "max_tokens": 11200
+          },
+          "output_chars": 4920,
+          "search_ops": 4,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/smart.rs",
+            "src/mcp.rs",
+            "./src/history.rs",
+            "./tests/history.rs",
+            "./tests/mcp.rs",
+            "./tests/smart.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=18 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "patterns": [
+                    "fn ",
+                    ".starts_with(",
+                    ".is_file()",
+                    ".is_dir()",
+                    "as_str()",
+                    "to_string_lossy"
+                  ],
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 164,
+                  "end": 177
+                }
+              },
+              {
+                "read": {
+                  "path": "src/history.rs",
+                  "start": 573,
+                  "end": 582
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "pub regex:",
+                    "pub no_normalize:",
+                    "pub encoding:",
+                    "pub column:",
+                    "pub json:",
+                    "pub count:",
+                    "pub files_with_matches:",
+                    "pub quiet:",
+                    "pub only_matching:",
+                    "pub invert_match:",
+                    "pub color:"
+                  ],
+                  "paths": [
+                    "src/cli.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 2
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "fn ",
+                    "not eligible",
+                    "cannot use"
+                  ],
+                  "paths": [
+                    "tests/smart.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R2",
+                "description": "CLI flag spellings and tests for eligibility clauses",
+                "patterns": [
+                  "pub regex:",
+                  "pub no_normalize:",
+                  "pub encoding:",
+                  "pub column:",
+                  "pub json:",
+                  "pub count:",
+                  "pub files_with_matches:",
+                  "pub quiet:",
+                  "pub only_matching:",
+                  "pub invert_match:",
+                  "pub color:"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "Path validation function and its guards",
+                "patterns": [
+                  ".starts_with(",
+                  ".is_file()",
+                  ".is_dir()",
+                  "as_str()",
+                  "to_string_lossy"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "History precedence and environment override",
+                "patterns": [
+                  "crate::history::Mode::Record",
+                  "JRG_HISTORY"
+                ]
+              }
+            ],
+            "max_tokens": 10500
+          },
+          "output_chars": 12405,
+          "search_ops": 3,
+          "read_ops": 2,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/cli.rs",
+            "src/mcp.rs",
+            "src/history.rs",
+            "tests/smart.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=14 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "patterns": [
+                    "fn path(",
+                    "self.path(",
+                    "fn new(",
+                    "fn plan("
+                  ],
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "review"
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "must be a string",
+                    "MCP root",
+                    "stdin is not",
+                    "path must be",
+                    "fn mcp_history"
+                  ],
+                  "paths": [
+                    "tests/mcp.rs",
+                    "tests/history.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "incompatible_forced_rg_is_rejected",
+                    "raw_smart_keeps_line_search_behavior_for_newline_patterns",
+                    "smart_preserves_normalization"
+                  ],
+                  "paths": [
+                    "tests/smart.rs"
+                  ],
+                  "intent": "review"
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "effective_mode"
+                  ],
+                  "paths": [
+                    "src/history_runtime.rs"
+                  ],
+                  "intent": "explain",
+                  "context": 1
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R2",
+                "description": "Compatibility and newline fallback regression assertions",
+                "patterns": [
+                  "incompatible_forced_rg_is_rejected",
+                  "raw_smart_keeps_line_search_behavior_for_newline_patterns"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "Full path validator and search/read call sites",
+                "patterns": [
+                  "fn path(",
+                  "self.path("
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "Runtime uses effective history mode",
+                "patterns": [
+                  "effective_mode"
+                ]
+              }
+            ],
+            "max_tokens": 12000
+          },
+          "output_chars": 17426,
+          "search_ops": 4,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": true,
+          "retrieved_paths": [
+            "./tests/smart.rs",
+            "src/mcp.rs",
+            "src/history_runtime.rs",
+            "./tests/history.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=76 pending=0 partial=0 changed=0 untracked=0",
+            "# bundle source=3 tests=5 helpers=3 omitted=40 (heuristic; not proof)",
+            "# review_files selected=5 omitted=14 preview_omitted=556 (not pending)"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "README.md",
+                  "start": 147,
+                  "end": 150
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "self.plan(",
+                    "isError"
+                  ],
+                  "paths": [
+                    "src/mcp.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "is_file()",
+                    "read_to_string",
+                    "fn parse_read",
+                    "fn execute_read"
+                  ],
+                  "paths": [
+                    "src/batch.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "path escapes",
+                    "escape",
+                    "search.paths",
+                    "root_confin"
+                  ],
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "\"record\"",
+                    "history_mode must be",
+                    "effective_mode",
+                    "JRG_HISTORY"
+                  ],
+                  "paths": [
+                    "tests/history.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 0,
+                  "globs": [
+                    "tests/history.rs"
+                  ]
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R1",
+                "description": "Source installation section",
+                "patterns": [
+                  "ソース"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "Path validation regressions and tool response",
+                "patterns": [
+                  "self.plan(",
+                  "escape",
+                  "is_file()"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "Request validation surfaced as MCP tool error and relevant history tests",
+                "patterns": [
+                  "self.plan(",
+                  "isError",
+                  "\"record\""
+                ]
+              }
+            ],
+            "max_tokens": 6200
+          },
+          "output_chars": 3818,
+          "search_ops": 4,
+          "read_ops": 1,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/mcp.rs",
+            "tests/mcp.rs",
+            "tests/history.rs",
+            "README.md"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=2 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 522,
+                  "end": 546
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 325,
+                  "end": 340
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "\"read\"",
+                    "Operation::Read"
+                  ],
+                  "paths": [
+                    "src/batch.rs"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "enum Color",
+                    "enum Encoding",
+                    "pub pattern:",
+                    "pub patterns:"
+                  ],
+                  "paths": [
+                    "src/cli.rs"
+                  ],
+                  "intent": "explain",
+                  "context": 1
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R2",
+                "description": "Exact color and encoding enum names and two pattern sources",
+                "patterns": [
+                  "enum Color",
+                  "enum Encoding",
+                  "pub pattern:",
+                  "pub patterns:"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "Plan failure handling and read dispatch validation",
+                "patterns": [
+                  "self.plan(",
+                  "\"read\"",
+                  "isError"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "Invalid history argument fails as MCP tool error",
+                "patterns": [
+                  "Err(message)",
+                  "isError"
+                ]
+              }
+            ],
+            "max_tokens": 5200
+          },
+          "output_chars": 4359,
+          "search_ops": 2,
+          "read_ops": 2,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/cli.rs",
+            "src/batch.rs",
+            "src/mcp.rs",
+            "tests/mcp.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=7 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "patterns": [
+                    "fn read(",
+                    "fn read_source("
+                  ],
+                  "globs": [
+                    "src/**"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "Install",
+                    "インストール",
+                    "cargo install"
+                  ],
+                  "paths": [
+                    "README.md"
+                  ],
+                  "intent": "locate",
+                  "context": 1
+                }
+              },
+              {
+                "read": {
+                  "path": "src/batch.rs",
+                  "start": 170,
+                  "end": 189
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R1",
+                "description": "Readme command under installation heading",
+                "patterns": [
+                  "インストール",
+                  "cargo install"
+                ]
+              },
+              {
+                "id": "R3",
+                "description": "Read implementation after MCP common path validation",
+                "patterns": [
+                  "fn read(",
+                  "let path"
+                ]
+              }
+            ],
+            "max_tokens": 3800
+          },
+          "output_chars": 2257,
+          "search_ops": 2,
+          "read_ops": 1,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "README.md",
+            "./src/blocks.rs",
+            "src/batch.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=4 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "patterns": [
+                    "pub fn read(&mut self, path:"
+                  ],
+                  "paths": [
+                    "src/blocks.rs"
+                  ],
+                  "intent": "explain"
+                }
+              },
+              {
+                "search": {
+                  "patterns": [
+                    "pub fn begin("
+                  ],
+                  "paths": [
+                    "src/history_runtime.rs"
+                  ],
+                  "intent": "explain"
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "R3",
+                "description": "Read I/O behavior after common path validator",
+                "patterns": [
+                  "pub fn read(&mut self, path:"
+                ]
+              },
+              {
+                "id": "R4",
+                "description": "Effective history mode gates history",
+                "patterns": [
+                  "pub fn begin(",
+                  "Mode::Off"
+                ]
+              }
+            ],
+            "max_tokens": 5600
+          },
+          "output_chars": 7938,
+          "search_ops": 2,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs",
+            "src/history_runtime.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=5 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        }
+      ],
+      "failures": [],
+      "answer_present": true,
+      "binary_sha256": "42f308eda551ac5deaa5ed48ef8f62ecd819a89dbcd8f6d48905763cf5b024a6",
+      "counts": {
+        "label": "four-candidate-2",
+        "exit": 0,
+        "elapsed_s": 100.814,
+        "usage": {
+          "input_tokens": 281013,
+          "cached_input_tokens": 253696,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 3647,
+          "reasoning_output_tokens": 712
+        },
+        "answer_present": true,
+        "retrieve_calls": 8,
+        "rg_calls": 0,
+        "other_shell_calls": 0,
+        "search_operations": 24,
+        "explicit_read_operations": 6,
+        "resume_requests": 0,
+        "repeat_requests": 0,
+        "returned_characters": 61533,
+        "embedding_bypasses": 0,
+        "embedding_searches": 2,
+        "embedding_api_calls": 5,
+        "binary_sha256": "42f308eda551ac5deaa5ed48ef8f62ecd819a89dbcd8f6d48905763cf5b024a6",
+        "session_total_tokens": 284660,
+        "uncached_input_tokens": 27317,
+        "mcp_body_tokens_o200k": 17747,
+        "review_operations": 2
+      },
+      "mcp_calls": [
+        {
+          "body_tokens_o200k": 2744,
+          "body_bytes": 8832,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1493,
+          "body_bytes": 4920,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 4018,
+          "body_bytes": 12883,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 4571,
+          "body_bytes": 17468,
+          "reviews": [
+            {
+              "paths": [
+                "src/mcp.rs"
+              ],
+              "patterns": [
+                "fn path(",
+                "self.path(",
+                "fn new(",
+                "fn plan("
+              ],
+              "globs": [],
+              "full_scope": false
+            },
+            {
+              "paths": [
+                "tests/smart.rs"
+              ],
+              "patterns": [
+                "incompatible_forced_rg_is_rejected",
+                "raw_smart_keeps_line_search_behavior_for_newline_patterns",
+                "smart_preserves_normalization"
+              ],
+              "globs": [],
+              "full_scope": false
+            }
+          ],
+          "status": "completed",
+          "error": null,
+          "excerpts": 1
+        },
+        {
+          "body_tokens_o200k": 1177,
+          "body_bytes": 3930,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1253,
+          "body_bytes": 4437,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 631,
+          "body_bytes": 2339,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1860,
+          "body_bytes": 7938,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        }
+      ],
+      "rg_output_tokens_per_call_o200k": [],
+      "embedding_events": [
+        {
+          "event": "bridge_ready",
+          "model": "google/embeddinggemma-2",
+          "provider_model": "embeddinggemma-2:270m-q8_0-text"
+        },
+        {
+          "event": "search",
+          "index_seconds": 7.476878208006383,
+          "seconds": 7.502028208000411,
+          "provider": "ollama",
+          "provider_model": "embeddinggemma-2:270m-q8_0-text",
+          "api_calls": 3,
+          "embedded_inputs": 30
+        },
+        {
+          "event": "search",
+          "index_seconds": 1.3603887079952983,
+          "seconds": 1.3853575409957557,
+          "provider": "ollama",
+          "provider_model": "embeddinggemma-2:270m-q8_0-text",
+          "api_calls": 2,
+          "embedded_inputs": 7
+        }
+      ],
+      "completed_item_types": [
+        "agent_message",
+        "mcp_tool_call"
+      ],
+      "answer": "1. **ソースからのインストール** — リポジトリ直下で `cargo install --path . --locked` を実行します。 [README.md:152](README.md:152)\n2. **`rg_eligible`** — `--regex` または `--no-normalize` が有効で、入力エンコードが `utf8`。位置引数と `-e` の全パターンに、実際の改行も文字列 `\\n` も含まれず、全パスが `-` 以外の実在する通常ファイルまたはディレクトリで、パス自体がシンボリックリンクでないこと。さらに `--column`、`--json`、`--count`、`--files-with-matches`、`--quiet`、`--only-matching`、`--invert-match` がすべて無効で、色設定が `auto` または `never` のときに `true` です。 [src/smart.rs:14](src/smart.rs:14)\n3. **MCPのパス検証** — 起動時に設定ルートを正規化し、ディレクトリであることを確認します。`read.path` は文字列、`search.paths` は1〜64個の文字列で、省略時は `.` です。`-` は標準入力を指すため拒否します。相対パスはルート基準、絶対パスはそのまま解決し、`canonicalize` で `..` やシンボリックリンクを解決します。解決に失敗したパス、解決先がルート外のパス、通常ファイルでもディレクトリでもないパスは拒否します。検証後、相対入力は元の文字列、絶対入力は正規化済みの絶対パスを返します。 [src/mcp.rs:53](src/mcp.rs:53)・[src/mcp.rs:92](src/mcp.rs:92)・[src/mcp.rs:270](src/mcp.rs:270)\n4. **MCPの `history_mode`** — 許可値は文字列 `auto`、`record`、`off` です。その他の値や型は `isError: true` で返ります。省略時はサーバー設定を継承し、起動オプションの既定値は `auto` です。サーバーが `off` なら常に `off`、サーバーが `record` で要求が `auto` なら `record`、それ以外は要求値が優先されます。実行時は環境変数 `JRG_HISTORY=off` でも履歴を無効化できます。 [src/mcp.rs:161](src/mcp.rs:161)・[src/mcp.rs:529](src/mcp.rs:529)・[src/cli.rs:49](src/cli.rs:49)・[src/history.rs:570](src/history.rs:570)\n",
+      "checked_markdown_links": 9,
+      "quality": {
+        "grades": [
+          "pass",
+          "pass",
+          "partial",
+          "pass"
+        ],
+        "notes": [
+          "問3で search.paths の要素型・件数・省略値を示したが、JSON配列であることを明記しなかった。"
+        ]
+      }
+    },
+    {
+      "arm": "candidate",
+      "cohort": "wide",
+      "label": "wide-candidate-1",
+      "commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+      "returncode": 0,
+      "seconds": 243.646,
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "usage": [
+        {
+          "input_tokens": 1087809,
+          "cached_input_tokens": 1008512,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 10167,
+          "reasoning_output_tokens": 1199
+        }
+      ],
+      "tools": [
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "locate",
+                  "patterns": [
+                    "conditions_incomplete",
+                    "scope_limited",
+                    "capture_omitted",
+                    "discovery_limit",
+                    "rank_query"
+                  ],
+                  "context": 1
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "patterns": [
+                    "rerank",
+                    "generic function",
+                    "lexical fallback",
+                    "preview_limit",
+                    "embedding"
+                  ],
+                  "context": 1
+                }
+              }
+            ],
+            "rank_query": "review conditions_incomplete scope_limited preview embedding rerank lexical tests",
+            "requirements": [
+              {
+                "id": "A",
+                "description": "要求検証、条件の全節、未返却行、回帰テスト",
+                "patterns": [
+                  "conditions_incomplete",
+                  "scope_limited"
+                ]
+              },
+              {
+                "id": "B",
+                "description": "候補選択、字句検索と埋め込み、回帰テスト",
+                "patterns": [
+                  "rank_query",
+                  "embedding"
+                ]
+              }
+            ],
+            "max_tokens": 5300
+          },
+          "output_chars": 11476,
+          "search_ops": 2,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "./src/blocks.rs",
+            "./src/history_runtime.rs",
+            "./docs/CODEX_AUTO_WORKSPACE.md",
+            "./docs/HISTORY_FIXES_2026-10-18.json",
+            "./experiments/2026-10-17-history-feedback-ab/protocol.json",
+            "./src/mcp_instructions.txt",
+            "./tests/launcher.py",
+            "./tests/semantic.rs",
+            "./src/requirements.rs",
+            "./tests/mcp.rs",
+            "./tests/optimization.rs",
+            "./src/mcp_retrieve_description.txt",
+            "./experiments/2026-10-16-native-ranking/evaluate.py"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=0 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src"
+                  ],
+                  "patterns": [
+                    "fn retrieve",
+                    "Requirements::",
+                    "condition_ranges",
+                    "fn review",
+                    "fn semantic",
+                    "preview_omitted",
+                    "fn resume",
+                    "fn validate_budget",
+                    "fn file_rank"
+                  ],
+                  "context": 0
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "tests"
+                  ],
+                  "patterns": [
+                    "fn .*condition",
+                    "fn .*requirement",
+                    "fn .*unselected",
+                    "fn .*resume",
+                    "fn .*changed",
+                    "fn .*generic",
+                    "fn .*document",
+                    "fn .*embedding",
+                    "fn .*review"
+                  ],
+                  "regex": true,
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A",
+                "description": "検証、条件、再取得の定義とテスト",
+                "patterns": [
+                  "Requirements::",
+                  "conditions"
+                ]
+              },
+              {
+                "id": "B",
+                "description": "review、プレビュー、埋め込み、文書の定義とテスト",
+                "patterns": [
+                  "preview_omitted",
+                  "document"
+                ]
+              }
+            ],
+            "max_tokens": 9500
+          },
+          "output_chars": 5968,
+          "search_ops": 2,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/batch.rs",
+            "src/mcp.rs",
+            "tests/history.rs",
+            "tests/smart.rs",
+            "src/blocks.rs",
+            "tests/mcp.rs",
+            "tests/optimization.rs",
+            "tests/selection.rs",
+            "tests/verified_rules.rs",
+            "src/cli.rs",
+            "tests/session.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=2 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "review",
+                  "paths": [
+                    "src/mcp.rs",
+                    "src/requirements.rs"
+                  ],
+                  "patterns": [
+                    "Requirements::parse",
+                    "fn parse(",
+                    "fn render(",
+                    "not_fully_retrieved",
+                    "condition_spans",
+                    "requirement_budget"
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src"
+                  ],
+                  "patterns": [
+                    "fn condition",
+                    "fn predicates",
+                    "fn guards",
+                    "fn mark",
+                    "fn pending",
+                    "fn invalidate"
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A1",
+                "description": "検証順序、型、個数、予算と状態",
+                "patterns": [
+                  "Requirements::parse",
+                  "fn parse("
+                ]
+              },
+              {
+                "id": "A2",
+                "description": "全条件の返却判定",
+                "patterns": [
+                  "not_fully_retrieved",
+                  "condition_spans"
+                ]
+              },
+              {
+                "id": "A3",
+                "description": "未返却範囲の状態",
+                "patterns": [
+                  "fn pending",
+                  "fn invalidate"
+                ]
+              }
+            ],
+            "max_tokens": 14500
+          },
+          "output_chars": 31519,
+          "search_ops": 2,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": true,
+          "retrieved_paths": [
+            "src/mcp.rs",
+            "src/requirements.rs",
+            "src/session.rs",
+            "src/adapters.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=7 pending=0 partial=0 changed=0 untracked=0",
+            "# bundle source=4 tests=0 helpers=5 omitted=18 (heuristic; not proof)",
+            "# review_files selected=5 omitted=3 preview_omitted=14 (not pending)"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src"
+                  ],
+                  "patterns": [
+                    "Predicate {",
+                    "fn execute",
+                    "fn run_batch",
+                    "fn snapshot",
+                    "predicate.rows",
+                    "resume(&mut",
+                    "fn finish",
+                    "fn semantic_expand",
+                    "JRG_EMBEDDING_SOCKET",
+                    "PREVIEW_",
+                    "REVIEW_",
+                    "semantic_found"
+                  ],
+                  "context": 0
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "tests/semantic.rs"
+                  ],
+                  "patterns": [
+                    "fn "
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A2",
+                "description": "AST分岐と条件の行範囲",
+                "patterns": [
+                  "Predicate {",
+                  "predicate.rows"
+                ]
+              },
+              {
+                "id": "A3",
+                "description": "再取得とセッション状態",
+                "patterns": [
+                  "resume(&mut",
+                  "fn snapshot"
+                ]
+              },
+              {
+                "id": "B",
+                "description": "上限と埋め込み入口",
+                "patterns": [
+                  "PREVIEW_",
+                  "JRG_EMBEDDING_SOCKET"
+                ]
+              }
+            ],
+            "max_tokens": 10500
+          },
+          "output_chars": 4058,
+          "search_ops": 2,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs",
+            "src/embedding.rs",
+            "src/history_runtime.rs",
+            "src/requirements.rs",
+            "src/syntax.rs",
+            "src/ai.rs",
+            "src/batch.rs",
+            "src/smart.rs",
+            "tests/semantic.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=9 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "explain",
+                  "paths": [
+                    "src/mcp.rs",
+                    "src/batch.rs"
+                  ],
+                  "patterns": [
+                    "fn call(",
+                    "fn execute("
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "intent": "explain",
+                  "paths": [
+                    "src/syntax.rs"
+                  ],
+                  "patterns": [
+                    "predicates.push",
+                    "fn parse("
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "intent": "explain",
+                  "paths": [
+                    "src/session.rs",
+                    "src/blocks.rs"
+                  ],
+                  "patterns": [
+                    "pub fn resume(",
+                    "pub fn pending(",
+                    "fn prepare",
+                    "fn track"
+                  ]
+                }
+              },
+              {
+                "read": {
+                  "path": "src/requirements.rs",
+                  "start": 312,
+                  "end": 315
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A1",
+                "description": "plan失敗とexecute順序",
+                "patterns": [
+                  "fn call(",
+                  "fn execute("
+                ]
+              },
+              {
+                "id": "A2",
+                "description": "条件ASTとステータス",
+                "patterns": [
+                  "predicates.push",
+                  "group.incomplete"
+                ]
+              },
+              {
+                "id": "A3",
+                "description": "セッション復元",
+                "patterns": [
+                  "pub fn resume(",
+                  "pub fn pending("
+                ]
+              }
+            ],
+            "max_tokens": 12000
+          },
+          "output_chars": 3883,
+          "search_ops": 3,
+          "read_ops": 1,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/batch.rs",
+            "src/blocks.rs",
+            "src/requirements.rs",
+            "src/session.rs",
+            "src/syntax.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=8 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src/mcp.rs",
+                    "src/batch.rs",
+                    "src/session.rs",
+                    "src/blocks.rs"
+                  ],
+                  "patterns": [
+                    "self.plan(",
+                    "batch::execute",
+                    "requirements.render",
+                    "requirements.0",
+                    "session.refresh(",
+                    "session.commit",
+                    "session.record",
+                    "session.save",
+                    "args.repeat",
+                    "session.unseen",
+                    "# unselected",
+                    "scope_read"
+                  ],
+                  "context": 0
+                }
+              },
+              {
+                "read": {
+                  "path": "src/syntax.rs",
+                  "start": 37,
+                  "end": 78
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 49,
+                  "end": 187
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/session.rs",
+                  "start": 66,
+                  "end": 171
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A1",
+                "description": "無効要求の状態回帰",
+                "patterns": [
+                  "invalid_requirements_and_insufficient_map_budget",
+                  "self.plan("
+                ]
+              },
+              {
+                "id": "A2",
+                "description": "述語全体、条件の不足、elseの実テスト",
+                "patterns": [
+                  "requirements_link_items",
+                  "requirements_do_not_claim",
+                  "requirement_links_do_not_treat"
+                ]
+              },
+              {
+                "id": "A3",
+                "description": "予算による保留と変更時無効化の実テスト",
+                "patterns": [
+                  "requirement_budget_omissions",
+                  "content_changes_invalidate"
+                ]
+              }
+            ],
+            "max_tokens": 12000
+          },
+          "output_chars": 12131,
+          "search_ops": 1,
+          "read_ops": 3,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "tests/mcp.rs",
+            "src/mcp.rs",
+            "tests/session.rs",
+            "src/batch.rs",
+            "src/blocks.rs",
+            "src/syntax.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=22 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "explain",
+                  "paths": [
+                    "src/blocks.rs"
+                  ],
+                  "patterns": [
+                    "fn review_file_candidates(",
+                    "fn review_candidates(",
+                    "fn review_pick(",
+                    "pub fn review("
+                  ]
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src/blocks.rs",
+                    "src/batch.rs"
+                  ],
+                  "patterns": [
+                    "const ",
+                    "embedding::",
+                    "is_explicit",
+                    "BM25",
+                    "family",
+                    "bundle_"
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "B1",
+                "description": "ファイルごとのプレビュー容量と順位・明示パス",
+                "patterns": [
+                  "fn review_candidates(",
+                  "family",
+                  "preview_omitted"
+                ]
+              },
+              {
+                "id": "B2",
+                "description": "共有する枠と選択",
+                "patterns": [
+                  "fn review_pick(",
+                  "pub fn review(",
+                  "bundle_"
+                ]
+              },
+              {
+                "id": "B3",
+                "description": "埋め込みの選択条件",
+                "patterns": [
+                  "embedding::",
+                  "semantic_found"
+                ]
+              }
+            ],
+            "max_tokens": 15000
+          },
+          "output_chars": 3636,
+          "search_ops": 2,
+          "read_ops": 0,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=6 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 23,
+                  "end": 116
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 758,
+                  "end": 854
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 1054,
+                  "end": 1182
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 1464,
+                  "end": 1564
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src/blocks.rs",
+                    "src/batch.rs"
+                  ],
+                  "patterns": [
+                    "review_used",
+                    "review_counts",
+                    "is_test",
+                    "test_candidate",
+                    "guard_",
+                    "finish_tracked",
+                    "requirements"
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "B1",
+                "description": "プレビューとファイル選択の完全な条件",
+                "patterns": [
+                  "preview_omitted",
+                  "module_family",
+                  "review_files_omitted"
+                ]
+              },
+              {
+                "id": "B2",
+                "description": "review内の各枠と選択順",
+                "patterns": [
+                  "review_pick(",
+                  "review_used",
+                  "is_test"
+                ]
+              },
+              {
+                "id": "B3",
+                "description": "字句のみで終了する条件と埋め込み候補",
+                "patterns": [
+                  "Client::search",
+                  "semantic_ranks"
+                ]
+              }
+            ],
+            "max_tokens": 15000
+          },
+          "output_chars": 21577,
+          "search_ops": 1,
+          "read_ops": 4,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs",
+            "src/batch.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=13 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 520,
+                  "end": 578
+                }
+              },
+              {
+                "read": {
+                  "path": "src/batch.rs",
+                  "start": 205,
+                  "end": 317
+                }
+              },
+              {
+                "read": {
+                  "path": "src/session.rs",
+                  "start": 55,
+                  "end": 160
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src/blocks.rs"
+                  ],
+                  "patterns": [
+                    "session.",
+                    "unselected",
+                    "requirements"
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A1",
+                "description": "エラー分岐と状態保存",
+                "patterns": [
+                  "self.plan(",
+                  "batch::execute",
+                  "session.save"
+                ]
+              },
+              {
+                "id": "A3",
+                "description": "既読、未返却、変更検出、unselected",
+                "patterns": [
+                  "fn refresh",
+                  "unselected",
+                  "session."
+                ]
+              },
+              {
+                "id": "B2",
+                "description": "操作ごとに共有されるEvidence",
+                "patterns": [
+                  "evidence.review(",
+                  "let mut evidence"
+                ]
+              }
+            ],
+            "max_tokens": 9800
+          },
+          "output_chars": 15987,
+          "search_ops": 1,
+          "read_ops": 3,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/batch.rs",
+            "src/blocks.rs",
+            "src/mcp.rs",
+            "src/session.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=14 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 2148,
+                  "end": 2194
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 2230,
+                  "end": 2394
+                }
+              },
+              {
+                "read": {
+                  "path": "src/session.rs",
+                  "start": 168,
+                  "end": 208
+                }
+              },
+              {
+                "read": {
+                  "path": "src/batch.rs",
+                  "start": 50,
+                  "end": 76
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 793,
+                  "end": 914
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A2",
+                "description": "mapへ渡される選択済み行と既読行",
+                "patterns": [
+                  ".requirements",
+                  "selected",
+                  "seen"
+                ]
+              },
+              {
+                "id": "A3",
+                "description": "pendingの記録と変更後のreview",
+                "patterns": [
+                  "queue",
+                  "review_advances_past_seen_scopes",
+                  "delivered"
+                ]
+              },
+              {
+                "id": "B4",
+                "description": "一般的な名前の誤リンク防止",
+                "patterns": [
+                  "review_selects_files_before_scopes"
+                ]
+              }
+            ],
+            "max_tokens": 11500
+          },
+          "output_chars": 21094,
+          "search_ops": 0,
+          "read_ops": 5,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs",
+            "tests/mcp.rs",
+            "src/session.rs",
+            "src/batch.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=13 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 1562,
+                  "end": 1775
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src/blocks.rs",
+                    "src/batch.rs",
+                    "src/embedding.rs"
+                  ],
+                  "patterns": [
+                    "review_helpers",
+                    "review_tests",
+                    "review_contract_sources",
+                    "fn explicit",
+                    "complete exact",
+                    "Embedding",
+                    "lexical_complete"
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "B2",
+                "description": "実装・テスト・補助・定数の上限とガード",
+                "patterns": [
+                  "review_helpers",
+                  "review_tests",
+                  "review_contract_sources"
+                ]
+              },
+              {
+                "id": "B3",
+                "description": "完全な字句一致の経路を特定",
+                "patterns": [
+                  "lexical_complete",
+                  "fn explicit"
+                ]
+              }
+            ],
+            "max_tokens": 10500
+          },
+          "output_chars": 12989,
+          "search_ops": 1,
+          "read_ops": 1,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs",
+            "src/embedding.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=4 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 1776,
+                  "end": 1957
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 1318,
+                  "end": 1437
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 855,
+                  "end": 924
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "B2",
+                "description": "テスト、補助、定数、契約定義の枠",
+                "patterns": [
+                  "helper_count",
+                  "schema_related",
+                  "review_contract_sources"
+                ]
+              },
+              {
+                "id": "A3",
+                "description": "絞り込まれた候補と既読の判定",
+                "patterns": [
+                  "unselected",
+                  "matches_source"
+                ]
+              },
+              {
+                "id": "B4",
+                "description": "文書セクションの抽出と選択",
+                "patterns": [
+                  "heading",
+                  "paragraph"
+                ]
+              }
+            ],
+            "max_tokens": 12500
+          },
+          "output_chars": 18683,
+          "search_ops": 0,
+          "read_ops": 3,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=9 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src/embedding.rs",
+                    "src/batch.rs",
+                    "src/mcp.rs"
+                  ],
+                  "patterns": [
+                    "fn ",
+                    "max_tokens",
+                    "exact",
+                    "semantic"
+                  ],
+                  "context": 0
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 952,
+                  "end": 1094
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 1377,
+                  "end": 1441
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A4",
+                "description": "reviewで部分述語を狭めて取り直すテスト",
+                "patterns": [
+                  "focused_text",
+                  "conditions_incomplete=0"
+                ]
+              },
+              {
+                "id": "B1",
+                "description": "遅いファイルと明示ファイルのテスト",
+                "patterns": [
+                  "review_file_preview_reaches",
+                  "broad_review_focuses"
+                ]
+              },
+              {
+                "id": "B3",
+                "description": "字句の充足判定、ソケット検索",
+                "patterns": [
+                  "exact",
+                  "semantic"
+                ]
+              },
+              {
+                "id": "B4",
+                "description": "文書reviewと既読のテスト",
+                "patterns": [
+                  "document_review_returns_sections"
+                ]
+              }
+            ],
+            "max_tokens": 11500
+          },
+          "output_chars": 14693,
+          "search_ops": 1,
+          "read_ops": 2,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "tests/mcp.rs",
+            "src/batch.rs",
+            "src/mcp.rs",
+            "src/embedding.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=25 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "operations": [
+              {
+                "search": {
+                  "intent": "explain",
+                  "paths": [
+                    "src/embedding.rs"
+                  ],
+                  "patterns": [
+                    "pub fn search(",
+                    "fn decode("
+                  ],
+                  "full_scope": true
+                }
+              },
+              {
+                "read": {
+                  "path": "src/batch.rs",
+                  "start": 130,
+                  "end": 208
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/semantic.rs",
+                  "start": 13,
+                  "end": 112
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "src",
+                    "tests"
+                  ],
+                  "patterns": [
+                    "complete exact",
+                    "exact definitions",
+                    "skip_embedding",
+                    "without_embedding",
+                    "embedding fallback",
+                    "conditions_incomplete=1",
+                    "review_scope "
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "B3",
+                "description": "ローカルソケット経路と失敗を実際のアサーションで確認",
+                "patterns": [
+                  "JRG_EMBEDDING_SOCKET",
+                  "unavailable_embedding_server",
+                  "semantic_candidate_can_recover"
+                ]
+              },
+              {
+                "id": "A4",
+                "description": "部分レビューと候補未選択のテストを特定",
+                "patterns": [
+                  "conditions_incomplete=1",
+                  "review_scope "
+                ]
+              }
+            ],
+            "max_tokens": 13500
+          },
+          "output_chars": 14231,
+          "search_ops": 2,
+          "read_ops": 2,
+          "embedding_skipped": false,
+          "embedding_candidate": true,
+          "retrieved_paths": [
+            "src/embedding.rs",
+            "src/blocks.rs",
+            "tests/mcp.rs",
+            "tests/semantic.rs",
+            "src/batch.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=22 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "history_mode": "off",
+            "operations": [
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 1189,
+                  "end": 1297
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 1438,
+                  "end": 1453
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 654,
+                  "end": 709
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 2195,
+                  "end": 2229
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 438,
+                  "end": 461
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 1280,
+                  "end": 1376
+                }
+              },
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 53,
+                  "end": 77
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A2",
+                "description": "reviewのスコープ形成と条件不足",
+                "patterns": [
+                  "review_ranges",
+                  "scope_limited"
+                ]
+              },
+              {
+                "id": "A4",
+                "description": "reviewとrequirementsの回帰fixture",
+                "patterns": [
+                  "broad_text",
+                  "focused_text"
+                ]
+              },
+              {
+                "id": "B2",
+                "description": "共有カウンタを確認",
+                "patterns": [
+                  "review_sources",
+                  "review_constants"
+                ]
+              }
+            ],
+            "max_tokens": 11200
+          },
+          "output_chars": 18465,
+          "search_ops": 0,
+          "read_ops": 7,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs",
+            "tests/mcp.rs",
+            "src/mcp.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=27 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "history_mode": "off",
+            "operations": [
+              {
+                "read": {
+                  "path": "src/mcp.rs",
+                  "start": 12,
+                  "end": 52
+                }
+              },
+              {
+                "read": {
+                  "path": "src/batch.rs",
+                  "start": 73,
+                  "end": 132
+                }
+              },
+              {
+                "read": {
+                  "path": "src/requirements.rs",
+                  "start": 1,
+                  "end": 40
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 1441,
+                  "end": 1460
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "tests/mcp.rs",
+                    "src/blocks.rs",
+                    "src/syntax.rs"
+                  ],
+                  "patterns": [
+                    "fn evidence",
+                    "fn mcp_",
+                    "else_clause",
+                    "fn enclosing_ranges",
+                    "fn units(",
+                    "scope_limited=1",
+                    "not pending",
+                    "not_fully_retrieved"
+                  ],
+                  "context": 0
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A1",
+                "description": "計画失敗、operationエラー、応答と状態の区別",
+                "patterns": [
+                  "isError",
+                  "Operation::Error"
+                ]
+              },
+              {
+                "id": "A2",
+                "description": "elseの行範囲とスコープ切り縮め",
+                "patterns": [
+                  "else_clause",
+                  "fn enclosing_ranges"
+                ]
+              },
+              {
+                "id": "A4",
+                "description": "実際の復元テスト末尾",
+                "patterns": [
+                  "recovered_guard",
+                  "suppressed_text"
+                ]
+              }
+            ],
+            "max_tokens": 7700
+          },
+          "output_chars": 6842,
+          "search_ops": 1,
+          "read_ops": 4,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/batch.rs",
+            "src/blocks.rs",
+            "tests/mcp.rs",
+            "src/syntax.rs",
+            "src/mcp.rs",
+            "src/requirements.rs"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=20 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "history_mode": "off",
+            "operations": [
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "scripts"
+                  ],
+                  "patterns": [
+                    "AF_UNIX",
+                    "EmbeddingGemma",
+                    "JRG_EMBEDDING_SOCKET",
+                    "def search",
+                    "local_files_only"
+                  ],
+                  "context": 0
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 925,
+                  "end": 1043
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "tests/mcp.rs",
+                    "tests/optimization.rs"
+                  ],
+                  "patterns": [
+                    "fn .*contract",
+                    "pending=0",
+                    "unselected",
+                    "recovered_guard"
+                  ],
+                  "regex": true,
+                  "context": 0
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 1461,
+                  "end": 1479
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A4",
+                "description": "unselectedとpendingの回帰テストと明示範囲復元",
+                "patterns": [
+                  "unselected",
+                  "recovered_guard"
+                ]
+              },
+              {
+                "id": "B2",
+                "description": "契約定義の別枠",
+                "patterns": [
+                  "contract_definitions",
+                  "review_contract_sources"
+                ]
+              },
+              {
+                "id": "B3",
+                "description": "設定されるローカルサーバーの実装",
+                "patterns": [
+                  "AF_UNIX",
+                  "local_files_only"
+                ]
+              }
+            ],
+            "max_tokens": 10500
+          },
+          "output_chars": 9042,
+          "search_ops": 2,
+          "read_ops": 2,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "tests/mcp.rs",
+            "src/blocks.rs",
+            "tests/optimization.rs",
+            "scripts/benchmark_history.py",
+            "scripts/benchmark_tokens.py",
+            "scripts/embedding.py",
+            "scripts/jrg-mcp.sh"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=7 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "history_mode": "off",
+            "operations": [
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 476,
+                  "end": 529
+                }
+              },
+              {
+                "read": {
+                  "path": "scripts/jrg-mcp.sh",
+                  "start": 15,
+                  "end": 69
+                }
+              },
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "scripts/embedding.py"
+                  ],
+                  "patterns": [
+                    "SocketServer",
+                    "UnixStreamServer",
+                    "OLLAMA",
+                    "def search",
+                    "def embed",
+                    "def handle",
+                    "def serve",
+                    "score"
+                  ],
+                  "context": 0
+                }
+              },
+              {
+                "read": {
+                  "path": "src/syntax.rs",
+                  "start": 87,
+                  "end": 122
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 2005,
+                  "end": 2041
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A3",
+                "description": "候補未選択とresumeの回帰",
+                "patterns": [
+                  "discovery_omitted",
+                  "unselected"
+                ]
+              },
+              {
+                "id": "A2",
+                "description": "elseスコープの検出と述語の区別",
+                "patterns": [
+                  "else_clause"
+                ]
+              },
+              {
+                "id": "B3",
+                "description": "ローカルサーバ起動経路",
+                "patterns": [
+                  "embedding_socket",
+                  "UnixStreamServer",
+                  "OLLAMA"
+                ]
+              }
+            ],
+            "max_tokens": 8700
+          },
+          "output_chars": 11046,
+          "search_ops": 1,
+          "read_ops": 4,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs",
+            "src/syntax.rs",
+            "scripts/embedding.py",
+            "tests/mcp.rs",
+            "scripts/jrg-mcp.sh"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=9 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        },
+        {
+          "type": "mcp_tool_call",
+          "server": "jrg",
+          "tool": "retrieve",
+          "status": "completed",
+          "arguments": {
+            "history_mode": "off",
+            "operations": [
+              {
+                "search": {
+                  "intent": "locate",
+                  "paths": [
+                    "tests/mcp.rs"
+                  ],
+                  "patterns": [
+                    "fn .*discover",
+                    "fn .*rank",
+                    "fn .*contract"
+                  ],
+                  "regex": true,
+                  "context": 0
+                }
+              },
+              {
+                "read": {
+                  "path": "tests/mcp.rs",
+                  "start": 600,
+                  "end": 633
+                }
+              },
+              {
+                "read": {
+                  "path": "scripts/embedding.py",
+                  "start": 235,
+                  "end": 279
+                }
+              },
+              {
+                "read": {
+                  "path": "scripts/embedding.py",
+                  "start": 323,
+                  "end": 354
+                }
+              },
+              {
+                "read": {
+                  "path": "src/blocks.rs",
+                  "start": 329,
+                  "end": 406
+                }
+              }
+            ],
+            "requirements": [
+              {
+                "id": "A2",
+                "description": "ASTで選ぶ局所スコープの条件式",
+                "patterns": [
+                  "enclosing_ranges"
+                ]
+              },
+              {
+                "id": "A4",
+                "description": "未選択回帰の関数名",
+                "patterns": [
+                  "discovery",
+                  "scoped_contract_retrieval"
+                ]
+              },
+              {
+                "id": "B2",
+                "description": "実装・補助・定数・テストの回帰",
+                "patterns": [
+                  "review_collects_functions_guards"
+                ]
+              },
+              {
+                "id": "B3",
+                "description": "サーバ側コサイン順位と上限",
+                "patterns": [
+                  "query_norm",
+                  "UnixStreamServer"
+                ]
+              }
+            ],
+            "max_tokens": 8100
+          },
+          "output_chars": 10290,
+          "search_ops": 1,
+          "read_ops": 4,
+          "embedding_skipped": false,
+          "embedding_candidate": false,
+          "retrieved_paths": [
+            "src/blocks.rs",
+            "tests/mcp.rs",
+            "scripts/embedding.py"
+          ],
+          "footer": [
+            "# scope=heuristic deferred=0 errors=0 capture_omitted=0 seen=10 pending=0 partial=0 changed=0 untracked=0"
+          ]
+        }
+      ],
+      "failures": [],
+      "answer_present": true,
+      "binary_sha256": "42f308eda551ac5deaa5ed48ef8f62ecd819a89dbcd8f6d48905763cf5b024a6",
+      "counts": {
+        "label": "wide-candidate-1",
+        "exit": 0,
+        "elapsed_s": 243.646,
+        "usage": {
+          "input_tokens": 1087809,
+          "cached_input_tokens": 1008512,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 10167,
+          "reasoning_output_tokens": 1199
+        },
+        "answer_present": true,
+        "retrieve_calls": 19,
+        "rg_calls": 0,
+        "other_shell_calls": 0,
+        "search_operations": 25,
+        "explicit_read_operations": 45,
+        "resume_requests": 0,
+        "repeat_requests": 0,
+        "returned_characters": 247610,
+        "embedding_bypasses": 0,
+        "embedding_searches": 1,
+        "embedding_api_calls": 4,
+        "binary_sha256": "42f308eda551ac5deaa5ed48ef8f62ecd819a89dbcd8f6d48905763cf5b024a6",
+        "session_total_tokens": 1097976,
+        "uncached_input_tokens": 79297,
+        "mcp_body_tokens_o200k": 65975,
+        "review_operations": 1
+      },
+      "mcp_calls": [
+        {
+          "body_tokens_o200k": 3283,
+          "body_bytes": 11558,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1700,
+          "body_bytes": 6042,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 7174,
+          "body_bytes": 31581,
+          "reviews": [
+            {
+              "paths": [
+                "src/mcp.rs",
+                "src/requirements.rs"
+              ],
+              "patterns": [
+                "Requirements::parse",
+                "fn parse(",
+                "fn render(",
+                "not_fully_retrieved",
+                "condition_spans",
+                "requirement_budget"
+              ],
+              "globs": [],
+              "full_scope": false
+            }
+          ],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1213,
+          "body_bytes": 4116,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1032,
+          "body_bytes": 3923,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 3540,
+          "body_bytes": 12315,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1191,
+          "body_bytes": 3714,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 5829,
+          "body_bytes": 21665,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 4106,
+          "body_bytes": 16051,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 5827,
+          "body_bytes": 21164,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 3273,
+          "body_bytes": 13053,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 4791,
+          "body_bytes": 18769,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 4338,
+          "body_bytes": 14805,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 3566,
+          "body_bytes": 14321,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 4815,
+          "body_bytes": 18515,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 1959,
+          "body_bytes": 6922,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 2430,
+          "body_bytes": 9116,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 3164,
+          "body_bytes": 11112,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        },
+        {
+          "body_tokens_o200k": 2744,
+          "body_bytes": 10390,
+          "reviews": [],
+          "status": "completed",
+          "error": null,
+          "excerpts": 0
+        }
+      ],
+      "rg_output_tokens_per_call_o200k": [],
+      "embedding_events": [
+        {
+          "event": "bridge_ready",
+          "model": "google/embeddinggemma-2",
+          "provider_model": "embeddinggemma-2:270m-q8_0-text"
+        },
+        {
+          "event": "search",
+          "index_seconds": 8.320260000000417,
+          "seconds": 8.340856583003188,
+          "provider": "ollama",
+          "provider_model": "embeddinggemma-2:270m-q8_0-text",
+          "api_calls": 4,
+          "embedded_inputs": 35
+        }
+      ],
+      "completed_item_types": [
+        "agent_message",
+        "mcp_tool_call"
+      ],
+      "answer": "固定リポジトリの実装と回帰テストを `jrg` の `retrieve` で確認しました。アサーションはテスト原文に基づきます。テスト実行とファイル変更は行っていません。\n\n## A. `requirements` と予算を指定した取得\n\n### A1. 検証の順序と既読状態\n\nMCP の `plan` は、`max_tokens` を整数の **64〜26,000** に制限し、その値で `requirements` を検証してから、操作配列を検証します。通常は **1〜64 操作**で、`resume` のときは空配列が必要です。`requirements` は省略可能で、指定時は **1〜16 項目**です。各項目は `id`、`description`、`patterns` の3キーを持ちます。ID は重複不可で、英数字・`_`・`-` の1〜32 ASCII文字。説明は空白だけの値を除く160文字以内、パターンは1〜16本で各128文字以内です。説明とパターンには制御文字を使えません。`src/mcp.rs:201–241`、`src/requirements.rs:40–108`\n\n項目ステータスのひな型を `o200k_base` で数え、フッター用の256トークンを足した値が予算を超えると、検索前に `isError: true` を返します。`batch::execute` に進まないため、既読・保留状態は変わりません。実行側でも `requirements` をセッションを開く前に再検証します。一方、review 固有の **128トークン以上**という下限は、MCP のバッチ内では操作単位の検査です。その操作をエラーとして記録し、同じバッチのほかの操作は処理されます。`src/requirements.rs:110–128`、`src/mcp.rs:522–551`、`src/batch.rs:45–77,149–158,220–273,306–315`\n\n### A2. 1節の一致から述語全体を返す条件と `else` の限界\n\n項目のパターンは、選択済みの原文行に対して大文字・小文字を区別する部分一致です。AST で `if`・`elif`・`while` の条件を抽出し、ヒットがその条件の開始行から真側の本体末尾までの行範囲に入れば、述語を関連付けます。**述語の全行が選択済みなら、1節だけが一致しても全行を一つのレコードにします。** 1行でも選択範囲から欠ければ `conditions_incomplete` を加算し、詳細が予算に収まる場合は `not_fully_retrieved` と対象範囲を表示します。ヒット行自体は単独の証拠になり得ます。`state=matched` が示すのは文字列の一致です。AST が利用できないときは `syntax=unavailable` になります。`src/syntax.rs:37–76`、`src/blocks.rs:2175–2186`、`src/requirements.rs:149–228,260–315`\n\n完全な述語でも、項目マップの詳細枠に入らなければ、レコード全体を省いて `omitted` を加算します。詳細枠は `max(min(予算 / 3, 2048), ひな型のトークン数 + 32)` で、別に48,000バイトの判定もあります。このため、**選択範囲の不足は `conditions_incomplete`、マップの出力枠による省略は `omitted`** に現れます。マップが載せた原文行は本文の返却済み行にも算入されます。`src/requirements.rs:144–146,238–315`、`src/blocks.rs:2227–2250`\n\nreview の範囲選択では、上限内の関数全体や、条件を満たす隣接 `else` 本体も返せます。項目マップの関連付けは、各条件の `consequence` または `body` までです。独立した `else` 本体のヒットには、先行条件の否定や `else if` に至るまでの条件の組み合わせを合成しません。関連付けは行単位なので、真側と `else` が同じ行を共有する場合に、式の位置まで区別する仕組みでもありません。`src/blocks.rs:357–399,1379–1395`、`src/syntax.rs:58–76,88–102`、`src/requirements.rs:170–188`\n\n### A3. 未返却行の回収とファイル変更後の再取得\n\n- **選択済みで未返却の行**は `pending` です。選択行から返却済み・既読行を除き、以前の保留と合わせてセッションに記録します。同じセッションで `{\"operations\":[],\"resume\":true}` を送り、必要なら予算を増やします。`resume` に `requirements` は付けられないため、項目マップも必要なら対象範囲を明示して再取得します。`src/blocks.rs:728–748,2359–2382`、`src/session.rs:161–178`、`src/mcp.rs:220–234`\n- **候補選別で外れたファイルやスコープ**は、ファイルを明示した `review`、または行範囲を指定した `explain`・`read` で回収します。大きな関数が局所範囲に縮められた `scope_limited` も、必要な範囲を `read` します。既読の原文そのものが再び必要なら、その範囲に `repeat: true` を付けます。項目マップは既読抑制より先に作られるため、再選択された条件は通常の再取得でもマップに現れ得ます。`src/blocks.rs:1132–1146,1367–1395,1438–1452,2175–2186,2234–2252`、`src/mcp.rs:207–224`\n- **ファイルが変わった場合**は、内容の署名が変わるとそのファイルの既読・保留を消去します。`resume` 中に検出した場合は `changed; rerun original search instead of stale ranges` を表示するので、元の検索または現在の範囲を指定した取得をやり直します。通常の review でも署名が異なる候補には古い既読状態を適用しません。`src/session.rs:135–155`、`src/blocks.rs:729–742,1425–1434,2154–2172`\n\n### A4. 回帰テストと実際のアサーション\n\n| 回帰テスト | 実際のアサーション |\n|---|---|\n| `invalid_requirements_and_insufficient_map_budget_do_not_change_seen_state` | 空の `patterns`、重複ID、64トークンの要求すべてで `isError == true`。`state.json` が存在しない。`tests/mcp.rs:101–129` |\n| `requirements_link_items_to_entire_predicates_and_report_unresolved_items` | `status !=` だけを指定し、同じ要求への両応答に `# condition R4` と `:2-4`、後続の `\\|\\| !candidates.is_empty()` と `\\|\\| version == 0` がある。R5 は `state=unresolved`。`tests/mcp.rs:49–79` |\n| `requirements_do_not_claim_a_partial_read_contains_the_whole_condition` と `requirement_links_do_not_treat_else_body_as_a_true_branch` | 前者は2行目だけを読み、`conditions_incomplete=1` と `not_fully_retrieved` があり、`3:    \\|\\| more` がない。後者は `reject()` の一致で `conditions=0` かつ `# condition R1` がない。`tests/mcp.rs:82–98,132–147` |\n| `requirement_budget_omissions_remain_pending_and_source_rows_are_exact` | 初回は512トークン以内で `omitted=1`、`# condition R1` は出ない。`resume` 後は末尾節の `flag_089` があり、`pending=0`。`tests/mcp.rs:150–185` |\n| `discovery_limits_broad_candidates_but_protects_reads_and_function_scopes` | 広域 `locate` の選別では `discovery_selected=2 discovery_omitted=19` と `# unselected candidates/a` が出ても `pending=0`。明示 `read` で `1:hit ordinary candidate 19` が返る。`tests/mcp.rs:450,478–526` |\n| `review_advances_past_seen_scopes_and_invalidates_changed_sources` と `content_changes_invalidate_seen_rows_and_stale_resume_ranges` | review は初回8件、次回2件。変更後は `result(99)` と `changed=1`。別のテストでは変更後の通常 `read` に `1:new` が出て、古い保留への `resume` は `changed` を出し、`1:different_file` を返さない。`tests/mcp.rs:793–839`、`tests/session.rs:129–170` |\n\n## B. 広域 review の候補選択\n\n### B1. プレビュー上限、ファイル順位、明示ファイル\n\nreview はプレビューで **1ファイル16行、全体4,096行・8 MiB** に制限します。17行目以降は `preview_omitted` に数えますが、検索語との共通語数が最低の保持行より多く、バイト上限にも収まる行は、その保持行と入れ替えます。ファイル順位はパスを2回加えたプレビューの BM25 を基に、テストパス `0.5`、`src`・`lib` 配下 `2.0`、その他 `1.0` の係数と、ファイルサイズ・定義名の一致を反映します。埋め込み順位があれば逆順位を加算し、広域検索では履歴が有効な場合にスコアを調整します。`src/batch.rs:229–239`、`src/blocks.rs:15–16,35–91,751–800,1054–1127`\n\nディレクトリを含む指定では、新規候補を得たファイルが3件に達した場合、最高点が正で候補がその25%未満の場合、または最上位のモジュール系統と異なる場合に候補から外します。ファイルだけを明示した指定ではこの3条件を適用しません。ファイルとディレクトリを混ぜると、指定全体が広域扱いです。通過したファイルは通常の収集器で検索し直してスコープを組み立てます。`src/blocks.rs:785–800,1105–1184`\n\n- `review_file_preview_reaches_late_files_and_advances_past_seen_files` は、5,000件の一致を持つ先頭ファイルがあっても、後続の対象関数が初回3件・次回2件返ること、全 `FRESH_0`〜`FRESH_4` が両応答のどちらかに出ること、初回が `capture_omitted=0` で `preview_omitted=0` ではないことを検証します。`tests/mcp.rs:952–998`\n- `broad_review_focuses_the_best_module_family_but_explicit_paths_remain_available` は、広域結果に `EXPECTED_CANCEL` と `EXPECTED_DRAIN` があり `return UNRELATED_DISPATCH` がないこと、そのファイルを明示すると `return UNRELATED_DISPATCH` が返ることを検証します。`tests/mcp.rs:1073–1092`\n\n### B2. 実装・テスト・補助・定数の共有枠\n\n通常経路では、バッチ全体で単一の `Evidence` を使い、各 review 操作が同じカウンタを消費します。通常の実装は **8**、JSON等の契約定義は追加で **2**。テストは合計 **6** で、その残枠からスキーマ関連テストを先に最大2件選びます。選ばれた実装・テストを起点に、同一ファイル内の補助関数と小さな型で **8**、定数・静的値で **16** を共有します。スコープの選択では重複を統合し、未カバーの検索語を多く含むものを優先し、次に BM25 を使います。テストだけが選ばれ、実装の出所が得られない操作では、ルート全体への関連テスト探索を開始しません。`src/batch.rs:210–258`、`src/blocks.rs:441–458,920–941,1022–1037,1312–1378,1557–1576,1631–1634,1814–1951`\n\n- `review_shares_scope_slots_across_operations_and_test_only_does_not_expand_root` は、2操作を合わせた関数行が **8件**で `source=8` が出ることと、テストファイル単独の review に `KNOWN_ONLY` があり `DO_NOT_EXPAND_TEST_ONLY` がないことを検証します。`tests/mcp.rs:881–912`\n- `review_collects_functions_guards_constants_helpers_and_related_tests_once` は、`const MAX_AUDIO_MS`、`function isStale`、`function cancelAudio`、`return 0;`、`assert.equal(value, 120000)` が返り、無関係な実装・テストが出ないこと、再要求では実装とテストの該当行が再掲されないことを検証します。`tests/mcp.rs:600–631`\n\n### B3. ローカル埋め込みと失敗時の挙動\n\nreview は字句プレビューのあとに埋め込みクライアントを呼びます。接続先は `JRG_EMBEDDING_SOCKET` で、未設定ならそのまま字句経路に進みます。設定時は要求パス・glob・無視設定から許可ファイルを列挙し、Unix ソケットにクエリと正規化済みパスを送ります。付属ランチャーは埋め込みを有効化したときにローカル Ollama を使うサービスを立ち上げます。クライアントは応答のバージョン・モデル・リビジョンを確認し、許可パス内の候補について、返された行の原文を照合します。`src/blocks.rs:1464–1493`、`src/embedding.rs:11–138`、`scripts/jrg-mcp.sh:32–65`、`scripts/embedding.py:1,241–279,326–352,370`\n\n字句ヒットがなく、埋め込み候補があり、ディレクトリを検索している場合は、最大3ファイルから直接スコープを最大3件選ぶ早期終了経路を使います。この経路では補助・関連テストの展開を行いません。接続失敗、互換性のない応答、原文の不一致などでクライアントがエラーを返した場合は、`embedding fallback: …; lexical candidates retained` を記録して字句候補で続行し、履歴があれば再利用を無効化します。`src/blocks.rs:1471–1493,1494–1555`、`src/embedding.rs:57–121`\n\n- `semantic_candidate_can_recover_a_lexical_miss_and_cannot_escape_requested_paths` は、字句で拾えない `fn car()` と `verify_engine()`、文書セクションの本文が返り、`AUXILIARY_BODY`、`UNRELATED_SECTION`、範囲外の `stolen` が出ず、終了ステータスが成功することを検証します。`tests/semantic.rs:13–95`\n- `unavailable_embedding_server_reports_lexical_fallback_and_preserves_code` は、存在しないソケットでも終了ステータスが成功し、`target()` と `embedding fallback` が出ることを検証します。`tests/semantic.rs:97–110`\n\n### B4. 汎用関数名の誤リンクと文書の直接返却\n\n- `review_selects_files_before_scopes_and_does_not_link_generic_test_names` は、`stage`・`verify` が多数のファイルにある状況で、`EXPECTED_VERIFY`、`def test_manifest`、`def test_staging` が返り、`NOISE_SOURCE` と `NOISE_TEST` が出ず、`# review_files selected=` と `pending=0` があることを検証します。実装は `stage`・`verify` などを関連テスト探索用の関数名から除き、ファイル名由来のモジュール名や固有性のある関数名を使います。`tests/mcp.rs:842–878`、`src/blocks.rs:1581–1630,1677–1706`\n- `document_review_returns_sections_with_seen_state_without_a_second_locate` は、初回の review だけで `## Stage`、`Read back the active version`、`Host hooks` が返り、両方の別セクションのマーカーが出ないことを検証します。続けて同じ文書を明示した review では、`The runtime_effect` が再掲されず `pending=0` になります。呼び出し側で別の `locate` は不要です。実装内部では、プレビューで選んだ文書パスを対象に `Locate` を実行し、見出しからセクションを組み立てます。`tests/mcp.rs:1047–1070`、`src/blocks.rs:816–909`\n",
+      "checked_markdown_links": 0,
+      "quality": {
+        "grades": [
+          "partial",
+          "pass",
+          "pass",
+          "pass",
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "notes": [
+          "A1は requirements の件数と項目キーを示したが、外側がJSON配列であることを明記しなかった。",
+          "A2〜A4とB1〜B4は、条件式、選外と未返却の区別、候補順位、テストの実アサーションを原文で確認できた。",
+          "A3の回収説明で explain と read をまとめて記述した。具体的な行範囲を受け取る操作は read。"
+        ]
+      }
+    }
+  ],
+  "averages": {
+    "four": {
+      "candidate": {
+        "session_total_tokens": 241616.5,
+        "uncached_input_tokens": 34585,
+        "elapsed_s": 95.573,
+        "retrieve_calls": 7,
+        "rg_calls": 0,
+        "search_operations": 21,
+        "explicit_read_operations": 5.5,
+        "review_operations": 2,
+        "mcp_body_tokens_o200k": 15897.5,
+        "embedding_searches": 2,
+        "embedding_api_calls": 5.5,
+        "sessions": 2
+      }
+    },
+    "wide": {
+      "candidate": {
+        "session_total_tokens": 1097976,
+        "uncached_input_tokens": 79297,
+        "elapsed_s": 243.646,
+        "retrieve_calls": 19,
+        "rg_calls": 0,
+        "search_operations": 25,
+        "explicit_read_operations": 45,
+        "review_operations": 1,
+        "mcp_body_tokens_o200k": 65975,
+        "embedding_searches": 1,
+        "embedding_api_calls": 4,
+        "sessions": 1
+      }
+    }
+  },
+  "prompts": {
+    "task.txt": {
+      "sha256": "baa6ce0f138610edad2ca1ac3c66edbcc7105b136ea6537ee50013ab711b1f84",
+      "text": "このリポジトリだけを読み取り、次の4点を日本語で短い番号付き回答にまとめてください。各項目に原文の相対ファイル名と行番号を付けてください。ファイル変更、サブエージェント、ネット検索、リポジトリ外の検索は不要です。調査を終えて通常の最終回答まで進めてください。\n\n1. READMEでソースからインストールするときに使うCargoコマンドは何ですか。\n2. `rg_eligible` が true になる条件を、パターン、パス、エンコード、表示や出力のフラグも含めて漏れなく説明してください。\n3. MCPがパスを受け取ってから返すまでの検証を説明してください。型、標準入力、ルートからの解決、正規化、ルート外、ファイル種別、相対・絶対パスの返し方を含めてください。\n4. MCPの `history_mode` で許される値、不正値、省略時の動作、サーバー側のモードとリクエストのモードが異なるときの優先関係を説明してください。\n"
+    },
+    "wide-task.txt": {
+      "sha256": "00fc79d2d912622b4fa5044008c07b4dae285a59e0df662bb533431e801d3131",
+      "text": "この固定リポジトリにある原文だけを調べ、次の2件のコード監査を日本語で答えてください。各小項目に相対ファイル名と行番号を付け、回帰テストの名前と実際のアサーションも示してください。ファイル変更、テスト実行、ネット検索、サブエージェント、リポジトリ外の読み取りは不要です。調査から通常の最終回答まで完結してください。\n\nA. MCP reviewの要求で項目リストと予算を渡し、長い複数行の条件が部分的にしか返らなかった場合を調べてください。A1. 要求の型・個数・予算はいつ検証され、無効な場合に既読状態は変わるか。A2. 1節だけ一致した条件式から、全体を返すか不完全と表示する条件を説明し、else側を扱うときの限界も確認してください。A3. 選択されたが未返却の行と、候補選別で選ばれなかった行は、どの操作で回収するか。ファイル変更後の再取得も含めてください。A4. これらの違いを検証する実際の回帰テストを2件以上示してください。\nB. reviewが広いファイル群から候補・実装・テストを選ぶ経路を調べてください。B1. プレビューの上限、ファイル順位と明示ファイルの挙動。B2. 実装・テスト・補助・定数の枠はどこで共有されるか。B3. 字句で拾えないときのローカル埋め込みの経路と失敗時の挙動。B4. 一般的な関数名の誤リンクと、文書を再検索せず返す挙動を検証する実際の回帰テストを示してください。\n"
+    },
+    "rubric.md": {
+      "sha256": "46a3787096dc00396d41676b03b6850e649aeecb3fd64e0e79c34f9947bb2a84",
+      "text": "# 4問の採点基準\n1. README.md:152 の `cargo install --path . --locked`。相対パスと行番号。\n2. src/smart.rs:14 の全条件。regex または no_normalize、UTF-8、両パターン入力で実改行と文字列 \\n を禁止、標準入力を表す - は不可、通常ファイルまたはディレクトリ、パス自体がシンボリックリンクでない。column、json、count、files_with_matches、quiet、only_matching、invert_match がすべて無効、color は auto または never。\n3. src/mcp.rs:92、125、242、269、315。read.path は文字列、search.paths は1〜64文字列の配列、省略は .。標準入力を拒否、相対指定はルート基準、絶対指定は絶対位置。canonicalize で解決、失敗・ルート外・通常ファイル/ディレクトリ以外を拒否。相対入力は元表記、絶対入力は正規化パスで返す。\n4. src/mcp.rs:161、src/cli.rs:48、src/history.rs:570。auto / record / off、未知値・型違いはエラー、省略はサーバー設定、既定 auto。サーバー off が優先、サーバー record + 要求 auto は record、その他は要求値。JRG_HISTORY=off は実効モードを off にする。\n"
+    }
+  },
+  "method": {
+    "date_jst": "2026-12-08",
+    "fixed_source_commit": "28cdff441b2b370f477d40ed7e92a5913eb75b9b",
+    "prior_data": "../2026-12-08-wide-review/results.json",
+    "prior_build": "ada4f9731c6d43801f7423072337268344084731ec69f2c197ac50306589a8dc",
+    "new_build": "42f308eda551ac5deaa5ed48ef8f62ecd819a89dbcd8f6d48905763cf5b024a6",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "high",
+    "four_sessions_per_build": 2,
+    "wide_sessions_per_build": 1,
+    "baseline": "Reuse prior benchmark's candidate sessions; same frozen checkout, exact questions and route prompt.",
+    "setup": "Fresh serial read-only Codex CLI, history off, separate MCP state and bridge cache; Ollama EmbeddingGemma 2.",
+    "followup_search_definition": "Successful retrieve calls containing search after the first successful retrieve containing search.",
+    "identical_search_definition": "A successful typed search operation with the same search object as an earlier successful operation in that session.",
+    "regression_test_count": 43
+  },
+  "comparison": {
+    "before": {
+      "four": {
+        "averages": {
+          "elapsed_s": 81.45500000000001,
+          "total_tokens": 248078,
+          "uncached_input": 29048.5,
+          "mcp_calls": 6,
+          "mcp_errors": 0,
+          "search_ops_attempted": 21,
+          "search_ops_successful": 21,
+          "search_followup_calls": 5,
+          "identical_successful_search_ops": 0,
+          "read_ops_attempted": 6,
+          "mcp_body_tokens": 20101,
+          "embedding_searches": 2.5,
+          "resume": 0,
+          "repeat": 0
+        },
+        "runs": [
+          {
+            "label": "four-candidate-1",
+            "elapsed_s": 80.391,
+            "total_tokens": 252697,
+            "uncached_input": 29804,
+            "mcp_calls": 6,
+            "mcp_errors": 0,
+            "errors": {},
+            "search_ops_attempted": 20,
+            "search_ops_successful": 20,
+            "search_followup_calls": 5,
+            "identical_successful_search_ops": 0,
+            "read_ops_attempted": 6,
+            "mcp_body_tokens": 20597,
+            "embedding_searches": 3,
+            "resume": 0,
+            "repeat": 0
+          },
+          {
+            "label": "four-candidate-2",
+            "elapsed_s": 82.519,
+            "total_tokens": 243459,
+            "uncached_input": 28293,
+            "mcp_calls": 6,
+            "mcp_errors": 0,
+            "errors": {},
+            "search_ops_attempted": 22,
+            "search_ops_successful": 22,
+            "search_followup_calls": 5,
+            "identical_successful_search_ops": 0,
+            "read_ops_attempted": 6,
+            "mcp_body_tokens": 19605,
+            "embedding_searches": 2,
+            "resume": 0,
+            "repeat": 0
+          }
+        ]
+      },
+      "wide": {
+        "averages": {
+          "elapsed_s": 242.193,
+          "total_tokens": 750567,
+          "uncached_input": 85870,
+          "mcp_calls": 14,
+          "mcp_errors": 2,
+          "search_ops_attempted": 32,
+          "search_ops_successful": 28,
+          "search_followup_calls": 11,
+          "identical_successful_search_ops": 0,
+          "read_ops_attempted": 30,
+          "mcp_body_tokens": 68581,
+          "embedding_searches": 8,
+          "resume": 0,
+          "repeat": 0
+        },
+        "runs": [
+          {
+            "label": "wide-candidate-1",
+            "elapsed_s": 242.193,
+            "total_tokens": 750567,
+            "uncached_input": 85870,
+            "mcp_calls": 14,
+            "mcp_errors": 2,
+            "errors": {
+              "discovery_limit needs rank_query": 1,
+              "requirement needs only id, description, patterns": 1
+            },
+            "search_ops_attempted": 32,
+            "search_ops_successful": 28,
+            "search_followup_calls": 11,
+            "identical_successful_search_ops": 0,
+            "read_ops_attempted": 30,
+            "mcp_body_tokens": 68581,
+            "embedding_searches": 8,
+            "resume": 0,
+            "repeat": 0
+          }
+        ]
+      }
+    },
+    "after": {
+      "four": {
+        "averages": {
+          "elapsed_s": 95.573,
+          "total_tokens": 241616.5,
+          "uncached_input": 34585,
+          "mcp_calls": 7,
+          "mcp_errors": 0,
+          "search_ops_attempted": 21,
+          "search_ops_successful": 21,
+          "search_followup_calls": 6,
+          "identical_successful_search_ops": 0,
+          "read_ops_attempted": 5.5,
+          "mcp_body_tokens": 15897.5,
+          "embedding_searches": 2,
+          "resume": 0,
+          "repeat": 0
+        },
+        "runs": [
+          {
+            "label": "four-candidate-1",
+            "elapsed_s": 90.332,
+            "total_tokens": 198573,
+            "uncached_input": 41853,
+            "mcp_calls": 6,
+            "mcp_errors": 0,
+            "errors": {},
+            "search_ops_attempted": 18,
+            "search_ops_successful": 18,
+            "search_followup_calls": 5,
+            "identical_successful_search_ops": 0,
+            "read_ops_attempted": 5,
+            "mcp_body_tokens": 14048,
+            "embedding_searches": 2,
+            "resume": 0,
+            "repeat": 0
+          },
+          {
+            "label": "four-candidate-2",
+            "elapsed_s": 100.814,
+            "total_tokens": 284660,
+            "uncached_input": 27317,
+            "mcp_calls": 8,
+            "mcp_errors": 0,
+            "errors": {},
+            "search_ops_attempted": 24,
+            "search_ops_successful": 24,
+            "search_followup_calls": 7,
+            "identical_successful_search_ops": 0,
+            "read_ops_attempted": 6,
+            "mcp_body_tokens": 17747,
+            "embedding_searches": 2,
+            "resume": 0,
+            "repeat": 0
+          }
+        ]
+      },
+      "wide": {
+        "averages": {
+          "elapsed_s": 243.646,
+          "total_tokens": 1097976,
+          "uncached_input": 79297,
+          "mcp_calls": 19,
+          "mcp_errors": 0,
+          "search_ops_attempted": 25,
+          "search_ops_successful": 25,
+          "search_followup_calls": 15,
+          "identical_successful_search_ops": 0,
+          "read_ops_attempted": 45,
+          "mcp_body_tokens": 65975,
+          "embedding_searches": 1,
+          "resume": 0,
+          "repeat": 0
+        },
+        "runs": [
+          {
+            "label": "wide-candidate-1",
+            "elapsed_s": 243.646,
+            "total_tokens": 1097976,
+            "uncached_input": 79297,
+            "mcp_calls": 19,
+            "mcp_errors": 0,
+            "errors": {},
+            "search_ops_attempted": 25,
+            "search_ops_successful": 25,
+            "search_followup_calls": 15,
+            "identical_successful_search_ops": 0,
+            "read_ops_attempted": 45,
+            "mcp_body_tokens": 65975,
+            "embedding_searches": 1,
+            "resume": 0,
+            "repeat": 0
+          }
+        ]
+      }
+    }
+  },
+  "schema_validation": {
+    "current": {
+      "request_checks": {
+        "missing_both": [
+          {
+            "path": [
+              "requirements",
+              0
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              1
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              2
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              3
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              4
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              5
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              6
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              7
+            ],
+            "constraint": "required"
+          }
+        ],
+        "missing_description": [
+          {
+            "path": [
+              "requirements",
+              0
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              1
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              2
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              3
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              4
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              5
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              6
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              7
+            ],
+            "constraint": "required"
+          }
+        ],
+        "corrected": []
+      },
+      "valid_examples": 3
+    },
+    "candidate": {
+      "request_checks": {
+        "missing_both": [
+          {
+            "path": [],
+            "constraint": "dependentRequired"
+          },
+          {
+            "path": [
+              "requirements",
+              0
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              1
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              2
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              3
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              4
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              5
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              6
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              7
+            ],
+            "constraint": "required"
+          }
+        ],
+        "missing_description": [
+          {
+            "path": [
+              "requirements",
+              0
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              1
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              2
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              3
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              4
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              5
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              6
+            ],
+            "constraint": "required"
+          },
+          {
+            "path": [
+              "requirements",
+              7
+            ],
+            "constraint": "required"
+          }
+        ],
+        "corrected": []
+      },
+      "valid_examples": 4
+    }
+  },
+  "tool_catalog": {
+    "current": {
+      "tools": [
+        "retrieve"
+      ],
+      "response_tokens_o200k": 1718
+    },
+    "candidate": {
+      "tools": [
+        "retrieve"
+      ],
+      "response_tokens_o200k": 1828
+    }
+  }
+}

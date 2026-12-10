@@ -7,6 +7,7 @@ use std::{
 use tempfile::TempDir;
 fn exchange(root: &std::path::Path, requests: Vec<Value>) -> Vec<Value> {
     let mut c = Command::new(env!("CARGO_BIN_EXE_jrg"))
+        .env_remove("JRG_EMBEDDING_SOCKET")
         .args(["--smart", "--mcp", "--root"])
         .arg(root)
         .args(["--session"])
@@ -43,6 +44,153 @@ fn init() -> Vec<Value> {
 }
 fn call(id: u32, args: Value) -> Value {
     json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":"retrieve","arguments":args}})
+}
+
+#[test]
+fn evidence_groups_code_yaml_and_named_tests_without_expanding_locate() {
+    let dir = TempDir::new().unwrap();
+    fs::create_dir(dir.path().join("tests")).unwrap();
+    fs::write(dir.path().join("release.py"),
+        "def observe():\n    # Ｒｕｎｎｅｒの観測\n    started = run_runner_once()\n    if started != 'accepted':\n        return 'unknown'\n    return observe_execution()\n\ndef unrelated():\n    return 'OTHER_FUNCTION'\n").unwrap();
+    fs::write(dir.path().join("steps.yaml"),
+        "steps:\n  - id: apply\n    waitFor: [build]\n    args:\n      - |\n        python3 release.py\n  - id: other\n    args: [OTHER_STEP]\n").unwrap();
+    fs::write(dir.path().join("tests/test_release.py"),
+        "def test_no_resend():\n    assert observe() == 'unknown'\n").unwrap();
+    let operations = json!([
+        {"search":{"paths":["release.py"],"patterns":["Runnerの観測","observe_execution"],"intent":"evidence"}},
+        {"search":{"paths":["steps.yaml"],"patterns":["id: apply","release.py"],"intent":"evidence"}},
+        {"search":{"paths":["tests/test_release.py"],"patterns":["test_no_resend"],"intent":"evidence"}}
+    ]);
+    let mut requests = init();
+    requests.push(call(2, json!({"operations":operations})));
+    let mut locate = operations;
+    for operation in locate.as_array_mut().unwrap() {
+        operation["search"]["intent"] = json!("locate");
+    }
+    requests.push(call(3, json!({"operations":locate,"repeat":true})));
+    let out = exchange(dir.path(), requests);
+    let text = |i: usize| out[i]["result"]["content"][0]["text"].as_str().unwrap();
+    let grouped = text(1);
+    assert_eq!(out[1]["result"]["isError"], false, "{grouped}");
+    for row in ["@ release.py:1-6", "run_runner_once()", "if started != 'accepted':",
+        "return 'unknown'", "@ steps.yaml:2-6", "waitFor: [build]", "assert observe() == 'unknown'"] {
+        assert!(grouped.contains(row), "missing {row}: {grouped}");
+    }
+    assert_eq!(grouped.matches("run_runner_once()").count(), 1, "{grouped}");
+    for unexpected in ["OTHER_FUNCTION", "OTHER_STEP", "embedding="] {
+        assert!(!grouped.contains(unexpected), "{grouped}");
+    }
+    for context in ["run_runner_once()", "waitFor: [build]", "assert observe()"] {
+        assert!(!text(2).contains(context), "{}", text(2));
+    }
+}
+
+#[test]
+fn evidence_hints_at_long_scopes_and_keeps_the_matched_guard() {
+    let dir = TempDir::new().unwrap();
+    let padding = "    record('UNRELATED_PRELUDE')\n".repeat(100);
+    fs::write(dir.path().join("release.py"), format!(
+        "def fence():\n{padding}    if (accepted\n        and matches_generation\n        and matches_lease\n        and matches_version):\n        return VERIFY_UPDATE\n    return 'rejected'\n"
+    )).unwrap();
+    let mut requests = init();
+    requests.push(call(2, json!({"operations":[{"search":{
+        "paths":["release.py"],"patterns":["VERIFY_UPDATE"],"intent":"evidence"
+    }}]})));
+    let out = exchange(dir.path(), requests);
+    let text = out[1]["result"]["content"][0]["text"].as_str().unwrap();
+    assert_eq!(out[1]["result"]["isError"], false, "{text}");
+    for row in ["def fence()", "if (accepted", "and matches_generation", "and matches_lease", "and matches_version", "return VERIFY_UPDATE", "evidence_scope release.py:1-107", "pending=0"] {
+        assert!(text.contains(row), "missing {row}: {text}");
+    }
+    assert!(!text.contains("UNRELATED_PRELUDE"), "{text}");
+}
+
+#[test]
+fn evidence_prefers_named_yaml_items_and_hints_at_frequent_only_hits() {
+    let dir = TempDir::new().unwrap();
+    let yaml = "steps:\n  - id: release\n    waitFor: [compile]\n    args: [run-release]\n  - id: build\n    waitFor: [prepare]\n    args: [UNRELATED_BUILD]\n  - id: lint\n    waitFor: [prepare]\n    args: [UNRELATED_LINT]\n  - id: verify\n    waitFor: [prepare]\n    args: [REQUIRED_VERIFY]\n  - id: publish\n    waitFor: [prepare]\n    args: [UNRELATED_PUBLISH]\n";
+    fs::write(dir.path().join("steps.yaml"), yaml).unwrap();
+    let mut requests = init();
+    requests.push(call(2, json!({
+        "operations":[{"search":{"paths":["steps.yaml"],"patterns":["waitFor", "ｉｄ: release"],"intent":"evidence"}}],
+        "requirements":[{"id":"verify","description":"Preserve the separate verification step","patterns":["REQUIRED_VERIFY"]}]
+    })));
+    requests.push(call(3, json!({"operations":[{"read":{"path":"steps.yaml","start":5,"end":7}}]})));
+    requests.push(call(4, json!({"operations":[{"search":{"paths":["steps.yaml"],"patterns":["waitFor"],"intent":"evidence"}}],"repeat":true})));
+    let out = exchange(dir.path(), requests);
+    let text = |i: usize| out[i]["result"]["content"][0]["text"].as_str().unwrap();
+    let grouped = text(1);
+    assert_eq!(out[1]["result"]["isError"], false, "{grouped}");
+    for row in ["waitFor: [compile]", "run-release", "REQUIRED_VERIFY", "evidence_scope steps.yaml:5-7", "unselected=3", "pending=0"] {
+        assert!(grouped.contains(row), "missing {row}: {grouped}");
+    }
+    assert!(!grouped.contains("UNRELATED_BUILD"), "{grouped}");
+    assert!(text(2).contains("7:    args: [UNRELATED_BUILD]"), "{}", text(2));
+    assert!(text(3).contains("id: publish") && text(3).contains("unselected=2"), "{}", text(3));
+    assert!(!text(3).contains("UNRELATED_PUBLISH"), "{}", text(3));
+}
+
+#[test]
+fn evidence_keeps_both_shell_flag_assignments_and_their_guard() {
+    let dir = TempDir::new().unwrap();
+    let script = format!(
+        "#!/bin/sh\nif [ \"$#\" -eq 0 ]; then\n    root=$(pwd -P)\nelse\n    root=$1\nfi\n{}exec jrg --root \"$root\"\n",
+        "# SEPARATE_REGION\n".repeat(25)
+    );
+    fs::write(dir.path().join("launch.sh"), script).unwrap();
+    let mut requests = init();
+    requests.push(call(2, json!({"operations":[{"search":{
+        "paths":["launch.sh"],"patterns":["--root"],"intent":"evidence"
+    }}]})));
+    let out = exchange(dir.path(), requests);
+    let text = out[1]["result"]["content"][0]["text"].as_str().unwrap();
+    for row in ["if [ \"$#\" -eq 0 ]", "root=$(pwd -P)", "root=$1", "exec jrg --root \"$root\""] {
+        assert!(text.contains(row), "missing {row}: {text}");
+    }
+    assert!(text.matches("SEPARATE_REGION").count() <= 2, "{text}");
+}
+
+#[test]
+fn evidence_keeps_code_scopes_when_only_function_bodies_match() {
+    let dir = TempDir::new().unwrap();
+    let code = (0..4).map(|n| {
+        format!("def read_{n}():\n    return shared_check({n})\n\n")
+    }).collect::<String>() + "def failure():\n    return 'rare_diagnostic'\n";
+    fs::write(dir.path().join("checks.py"), code).unwrap();
+    let mut requests = init();
+    requests.push(call(2, json!({"operations":[{"search":{
+        "paths":["checks.py"],"patterns":["shared_check","rare_diagnostic"],"intent":"evidence"
+    }}]})));
+    let out = exchange(dir.path(), requests);
+    let text = out[1]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("def read_3():") && text.contains("rare_diagnostic"), "{text}");
+    assert!(!text.contains("unselected="), "{text}");
+}
+
+#[test]
+fn evidence_ranks_broad_yaml_matches_even_without_a_rare_pattern() {
+    let dir = TempDir::new().unwrap();
+    let mut yaml = String::from("steps:\n");
+    for id in ["build", "lint", "package", "publish", "archive"] {
+        yaml.push_str(&format!("  - id: {id}\n    waitFor: [prepare]\n    args: [NOISE_{id}]\n"));
+    }
+    for id in ["prepare-release", "dry-run-release", "apply-release"] {
+        yaml.push_str(&format!("  - id: {id}\n    waitFor: [prepare]\n    args: [python release.py {id}]\n"));
+    }
+    fs::write(dir.path().join("steps.yaml"), yaml).unwrap();
+    let mut requests = init();
+    requests.push(call(2, json!({"operations":[{"search":{
+        "paths":["steps.yaml"],"patterns":["waitFor", "release.py"],"intent":"evidence"
+    }}]})));
+    requests.push(call(3, json!({"operations":[{"read":{"path":"steps.yaml","start":2,"end":4}}]})));
+    let out = exchange(dir.path(), requests);
+    let text = |i: usize| out[i]["result"]["content"][0]["text"].as_str().unwrap();
+    let grouped = text(1);
+    for evidence in ["release.py prepare-release", "release.py dry-run-release", "release.py apply-release", "steps.yaml:2-4", "id: build", "unselected=5", "pending=0"] {
+        assert!(grouped.contains(evidence), "missing {evidence}: {grouped}");
+    }
+    assert!(!grouped.contains("NOISE_build"), "{grouped}");
+    assert!(text(2).contains("NOISE_build"), "{}", text(2));
 }
 
 #[test]
@@ -290,7 +438,7 @@ fn typed_retrieval_batches_literal_regex_and_reads_with_shared_seen_state() {
     let instructions = out[0]["result"]["instructions"].as_str().unwrap();
     assert!(instructions.len() <= 4096);
     let lead: String = instructions.chars().take(512).collect();
-    assert!(lead.contains("Prefer jrg") && lead.contains("rg"));
+    assert!(lead.contains("Use native rg") && lead.contains("Use jrg retrieve"));
     assert!(lead.contains("exhaustive") && lead.contains("machine"));
     assert!(instructions.contains("unavailable") && instructions.contains("configured root"));
     assert_eq!(out[1]["result"]["tools"][0]["name"], "retrieve");
@@ -326,12 +474,36 @@ fn invalid_plan_and_symlink_escape_are_rejected_before_any_read_or_state_change(
         4,
         json!({"operations":[{"search":{"patterns":["allowed"],"paths":["x"],"unknown":true}}]}),
     ));
+    req.push(call(
+        5,
+        json!({"operations":[{"read":{"path":"x","start":1,"end":1}},
+            {"search":{"intent":"locate","patterns":["allowed"],"paths":["x"],"semantic_query":"get allowed source"}}]}),
+    ));
     let out = exchange(d.path(), req);
     for result in &out[1..] {
         assert_eq!(result["result"]["isError"], true, "{result}");
         assert!(!result.to_string().contains("PRIVATE"));
     }
     assert!(!d.path().join("state.json").exists());
+}
+
+#[test]
+fn semantic_query_is_scoped_to_the_review_operation() {
+    let d = TempDir::new().unwrap();
+    fs::write(d.path().join("guide.md"), "# 認証\n\nＡＰＩの鍵を更新する。\n").unwrap();
+    let mut req = init();
+    req.push(call(
+        2,
+        json!({"operations":[
+            {"search":{"intent":"review","patterns":["API"],"paths":["guide.md"]}},
+            {"search":{"intent":"review","patterns":["ロールオーバー"],"paths":["guide.md"],"semantic_query":"認証情報を入れ替える手順"}}
+        ]}),
+    ));
+    let out = exchange(d.path(), req);
+    assert_ne!(out[1]["result"]["isError"], true, "{out:?}");
+    let text = out[1]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("ＡＰＩの鍵を更新する。"), "{text}");
+    assert_eq!(text.matches("embedding fallback").count(), 1, "{text}");
 }
 #[test]
 fn protocol_errors_do_not_crash_server() {
@@ -442,6 +614,42 @@ fn invalid_typed_rank_query_is_rejected_before_session_updates() {
     let out = exchange(d.path(), req);
     for r in &out[1..] {
         assert_eq!(r["result"]["isError"], true, "{r}");
+    }
+    assert!(!d.path().join("state.json").exists());
+}
+
+#[test]
+fn retrieve_advertises_argument_dependencies_and_explains_invalid_requests() {
+    let d = TempDir::new().unwrap();
+    fs::write(d.path().join("x"), "hit\n").unwrap();
+    let operations = json!([{"search":{"patterns":["hit"],"paths":["x"]}}]);
+    let mut req = init();
+    req.push(json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}));
+    req.push(call(
+        3,
+        json!({"operations":operations,"discovery_limit":22}),
+    ));
+    req.push(call(
+        4,
+        json!({"operations":operations,"requirements":[{"id":"R1","patterns":["hit"]}]}),
+    ));
+    let out = exchange(d.path(), req);
+    let schema = &out[1]["result"]["tools"][0]["inputSchema"];
+    assert_eq!(
+        schema["dependentRequired"]["discovery_limit"],
+        json!(["rank_query"])
+    );
+    assert_eq!(
+        schema["properties"]["requirements"]["items"]["required"],
+        json!(["id", "description", "patterns"])
+    );
+    for (response, hint) in [
+        (&out[2], "omit discovery_limit"),
+        (&out[3], "short description"),
+    ] {
+        assert_eq!(response["result"]["isError"], true);
+        let message = response["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(message.contains(hint), "{message}");
     }
     assert!(!d.path().join("state.json").exists());
 }
@@ -631,6 +839,135 @@ fn review_collects_functions_guards_constants_helpers_and_related_tests_once() {
 }
 
 #[test]
+fn review_does_not_expand_query_only_tests_or_non_call_helper_references() {
+    let d = TempDir::new().unwrap();
+    fs::create_dir(d.path().join("tests")).unwrap();
+    fs::write(
+        d.path().join("audio.ts"),
+        r#"function checkState() { return 'DIRECT_HELPER'; }
+function quotedOnly() { return 'NOT_CALLED'; }
+function cancelAudio() {
+  const description = "quotedOnly()";
+  if (checkState()) return description;
+  return '';
+}
+"#,
+    )
+    .unwrap();
+    fs::write(
+        d.path().join("tests/audio.test.ts"),
+        r#"test('cancel audio state', () => { assert.equal(cancelAudio(), 'quotedOnly()'); });
+test('audio state', () => { assert.equal(cancelAudioLegacy(), 'INDIRECT_TEST_NOISE'); });
+"#,
+    )
+    .unwrap();
+    let mut req = init();
+    req.push(call(2,json!({"rank_query":"cancelAudio audio state","operations":[{"search":{"patterns":["cancelAudio"],"paths":["audio.ts"],"intent":"review"}}]})));
+    let out = exchange(d.path(), req);
+    let text = out[1]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("DIRECT_HELPER") && text.contains("assert.equal(cancelAudio(),"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("NOT_CALLED") && !text.contains("INDIRECT_TEST_NOISE"),
+        "{text}"
+    );
+}
+
+#[test]
+fn review_excerpts_long_tests_without_splitting_assertions_or_guards() {
+    let d = TempDir::new().unwrap();
+    fs::create_dir(d.path().join("tests")).unwrap();
+    let noise = "    fixture_step(\"UNRELATED_SETUP\");\n".repeat(40);
+    let test = format!(
+        "#[test]\nfn checks_quota() {{\n{noise}    if available\n        && enabled\n    {{\n        let actual = check_quota(QUOTA_CASE);\n        assert_eq!(\n            actual,\n            Expected::Allowed\n        );\n    }}\n}}\n"
+    );
+    fs::write(d.path().join("tests/quota.rs"), &test).unwrap();
+    let mut req = init();
+    let query = json!({"intent":"review","paths":["tests/quota.rs"],"patterns":["QUOTA_CASE"]});
+    req.push(call(2, json!({"operations":[{"search":query.clone()}]})));
+    let mut full = query;
+    full["full_scope"] = json!(true);
+    req.push(call(
+        3,
+        json!({"repeat":true,"operations":[{"search":full}]}),
+    ));
+    let out = exchange(d.path(), req);
+    let excerpt = out[1]["result"]["content"][0]["text"].as_str().unwrap();
+    for evidence in [
+        "fn checks_quota",
+        "if available",
+        "&& enabled",
+        "QUOTA_CASE",
+        "assert_eq!(",
+        "Expected::Allowed",
+        "        );",
+        "review excerpt",
+        "pending=0",
+    ] {
+        assert!(excerpt.contains(evidence), "missing {evidence}: {excerpt}");
+    }
+    assert!(!excerpt.contains("UNRELATED_SETUP"), "{excerpt}");
+    let complete = out[2]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(complete.contains("UNRELATED_SETUP"), "{complete}");
+}
+
+#[test]
+fn review_prioritizes_requested_source_over_repeated_query_matches() {
+    let d = TempDir::new().unwrap();
+    let mut source = (0..12)
+        .map(|n| format!("fn check_{n}() {{ check(); }}\n"))
+        .collect::<String>();
+    source.push_str("fn check_final() { if quota > 0 && enabled { check(UNIQUE_GATE); } }\n");
+    fs::write(d.path().join("logic.rs"), source).unwrap();
+    let mut req = init();
+    req.push(call(2, json!({"operations":[{"search":{"patterns":["check"],"paths":["logic.rs"],"intent":"review"}}],"requirements":[{"id":"gate","description":"Show the quota gate","patterns":["UNIQUE_GATE"]}]})));
+    let out = exchange(d.path(), req);
+    let review = out[1]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        review.contains("quota > 0 && enabled") && review.contains("state=matched"),
+        "{review}"
+    );
+}
+
+#[test]
+fn review_keeps_distinct_assertions_and_drops_mention_only_tests() {
+    let d = TempDir::new().unwrap();
+    fs::create_dir(d.path().join("tests")).unwrap();
+    fs::write(
+        d.path().join("access.ts"),
+        "function authorizeRequest(code: number) { return code > 0; }\n",
+    )
+    .unwrap();
+    fs::write(
+        d.path().join("tests/access.test.ts"),
+        r#"test('normal', () => { assert.equal(authorizeRequest(1), true); });
+test('extra success', () => { assert.equal(authorizeRequest(2), true); });
+test('boundary denied', () => { assert.equal(authorizeRequest(0), false); });
+test('unrelated', () => { assert.equal('authorizeRequest', 'MENTION_ONLY'); });
+test('setup', () => { authorizeRequest(3); fixture('SETUP_ONLY'); });
+"#,
+    )
+    .unwrap();
+    let mut req = init();
+    req.push(call(2, json!({"operations":[{"search":{"patterns":["authorizeRequest"],"paths":["access.ts"],"intent":"review"}}]})));
+    req.push(call(3, json!({"repeat":true,"operations":[{"search":{"patterns":["MENTION_ONLY"],"paths":["tests/access.test.ts"],"intent":"review"}}]})));
+    let out = exchange(d.path(), req);
+    let review = out[1]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        review.contains("boundary denied") && review.contains("tests=2"),
+        "{review}"
+    );
+    assert!(
+        !review.contains("MENTION_ONLY") && !review.contains("SETUP_ONLY"),
+        "{review}"
+    );
+    let explicit = out[2]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(explicit.contains("MENTION_ONLY"), "{explicit}");
+}
+
+#[test]
 fn review_finds_rust_inline_and_python_tests_and_keeps_branch_siblings() {
     let d = TempDir::new().unwrap();
     fs::create_dir(d.path().join("src")).unwrap();
@@ -701,21 +1038,26 @@ fn mcp_guidance_examples_execute_and_errors_support_recovery() {
     for example in examples {
         let fixture = TempDir::new().unwrap();
         fs::create_dir(fixture.path().join("src")).unwrap();
+        fs::create_dir(fixture.path().join("tests")).unwrap();
         fs::write(
             fixture.path().join("src/lib.rs"),
             "fn identifier() { marker(); }\n",
+        )
+        .unwrap();
+        fs::write(
+            fixture.path().join("tests/example.rs"),
+            "#[test]\nfn test_identifier() { assert!(identifier()); }\n",
         )
         .unwrap();
         let mut req = init();
         req.push(call(2, example.clone()));
         let result = exchange(fixture.path(), req);
         assert_eq!(result[1]["result"]["isError"], false, "{result:?}");
-        assert!(
-            result[1]["result"]["content"][0]["text"]
-                .as_str()
-                .unwrap()
-                .contains("identifier")
-        );
+        let text = result[1]["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("fn identifier"), "{text}");
+        if example.get("requirements").is_some() {
+            assert!(text.contains("assert!(identifier());"), "{text}");
+        }
     }
 
     fs::create_dir(d.path().join("src")).unwrap();

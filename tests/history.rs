@@ -475,7 +475,7 @@ fn mcp_returns_feedback_ids_and_forces_agent_provenance() {
 #[test]
 fn embedding_dimensions_and_model_separate_history_keys_for_the_same_search() {
     let (root, state) = fixture();
-    let query_key = |dimensions: Option<&str>, model: Option<&str>| {
+    let query_key = |dimensions: Option<&str>, model: Option<&str>, query: Option<&str>| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_jrg"));
         command
             .current_dir(root.path())
@@ -484,7 +484,11 @@ fn embedding_dimensions_and_model_separate_history_keys_for_the_same_search() {
             .env_remove("JRG_EMBEDDING_MODEL")
             .env("JRG_STATE_DIR", state.path())
             .env("JRG_EMBEDDING_SOCKET", root.path().join("embedding.sock"))
-            .args(["--smart", "alpha", "x.rs"]);
+            .args(["--smart", "--intent", "review"]);
+        if let Some(query) = query {
+            command.args(["--semantic-query", query]);
+        }
+        command.args(["alpha", "x.rs"]);
         if let Some(dimensions) = dimensions {
             command.env("JRG_EMBEDDING_DIMENSIONS", dimensions);
         }
@@ -497,13 +501,18 @@ fn embedding_dimensions_and_model_separate_history_keys_for_the_same_search() {
             .unwrap()
             .to_owned()
     };
-    let legacy = query_key(None, None);
-    let reduced = query_key(Some("256"), None);
+    let query = Some("find alpha behavior");
+    let legacy = query_key(None, None, query);
+    let reduced = query_key(Some("256"), None, query);
     let q8_model = Some("embeddinggemma-2:270m-q8_0-text");
-    let q8 = query_key(Some("256"), q8_model);
+    let q8 = query_key(Some("256"), q8_model, query);
     assert_ne!(legacy, reduced);
     assert_ne!(q8, reduced);
-    assert_eq!(query_key(Some("256"), q8_model), q8);
+    assert_eq!(query_key(Some("256"), q8_model, query), q8);
+    assert_ne!(query_key(Some("256"), q8_model, Some("find another route")), q8);
+    let lexical = query_key(None, None, None);
+    assert_eq!(query_key(Some("256"), q8_model, None), lexical);
+    assert_ne!(q8, lexical);
 }
 
 #[test]
