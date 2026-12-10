@@ -66,8 +66,12 @@ if [ "${JRG_EMBEDDING_ENABLED:-0}" = "1" ]; then
     fi
 fi
 
+set -- --smart --mcp --root "$root" --session "$session_dir/session.json"
+if [ "${JRG_MCP_HISTORY_OFF:-0}" = "1" ]; then
+    set -- "$@" --history-mode off
+fi
 exec 3<&0
-"$binary" --smart --mcp --root "$root" --session "$session_dir/session.json" <&3 3<&- &
+"$binary" "$@" <&3 3<&- &
 child=$!
 exec 3<&-
 status=0
